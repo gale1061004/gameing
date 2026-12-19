@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 2,
+  "title": "Iron Rift: Onslaught",
+  "description": "Hyper-real push-forward browser FPS. Hold the container port against 8 waves of wolf- and boar-masked mercenaries, Sentinel humanoid robots, robot hounds and Exo heavies, then break The Warden. Recharging armor, style ranks, augments and Overdrive.",
+  "defaultCaptions": {
+    "x": "Survived 8 waves of Iron Rift: Onslaught, a browser FPS against masked mercs, humanoid robots, exosuits and a boss mech. Can you break The Warden?",
+    "facebook": "Iron Rift: Onslaught is a fast, hyper-real first-person wave shooter that runs right in your browser. M4, M870, RPG-X and frags versus masked mercenaries, robot hounds, exosuits and The Warden.",
+    "reddit": "Iron Rift: Onslaught, a browser push-forward FPS with a style meter, augment picks between waves, and a boss fight against The Warden",
+    "discord": "Iron Rift: Onslaught. 8 waves, 1 Warden, S-rank or bust. Beat my score!"
+  },
+  "assets": {
+    "og": "assets/share/og.png",
+    "favicon": "assets/share/favicon.png"
+  }
+}

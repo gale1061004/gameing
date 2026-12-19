@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "title": "Iron Rift: Outlands",
+  "description": "Iron Rift: Outlands — 오프라인 웨이브 생존 FPS 프로토타입. 봇 전투, 무기·탄약·방어구 루팅과 Rift Runner 차량 운전을 지원합니다.",
+  "defaultCaptions": {
+    "x": "Iron Rift: Outlands — 오프라인 웨이브 생존 FPS 프로토타입",
+    "facebook": "Iron Rift: Outlands에서 웨이브 전투와 Rift Runner 차량 운전을 경험하세요.",
+    "reddit": "Iron Rift: Outlands — 싱글플레이어 FPS 프로토타입",
+    "discord": "Iron Rift: Outlands: 웨이브 전투, 루팅, 차량 운전이 포함된 오프라인 FPS 프로토타입"
+  },
+  "assets": {
+    "favicon": "assets/share/favicon.png"
+  }
+}
