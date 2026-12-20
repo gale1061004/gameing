@@ -5,7 +5,9 @@ import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { SAVE_KEY, SaveStore, type SaveData } from './engine/save'
 import type { Game, GameMode } from './game/game'
+import { MultiplayerSession } from './net/session'
 import { Ui } from './ui/ui'
+import { MultiplayerLobby } from './ui/multiplayer'
 
 /**
  * Boot flow (staged streaming):
@@ -84,6 +86,12 @@ async function boot(): Promise<void> {
     },
     pickPerk,
   })
+  let lobby: MultiplayerLobby | undefined
+  const multiplayer = new MultiplayerSession({
+    status: (status, detail) => lobby?.update(status, detail, multiplayer.room, multiplayer.role),
+    room: (room, role) => lobby?.update(multiplayer.connection.state === 'open' ? 'connected' : multiplayer.connection.state, multiplayer.detail, room, role),
+  })
+  lobby = new MultiplayerLobby(multiplayer)
   ui.show('boot')
   applySettings(save.data)
   // Keep the spark layer and loading tips alive while the heavy modules download.
@@ -162,6 +170,14 @@ async function boot(): Promise<void> {
       // Real frame time drives the VFX budget (bulk emitters shed particles when frames run long).
       g.fx.frameTime(frameSeconds * 1000)
       input.update()
+      multiplayer.tick(frameSeconds, {
+        x: g.player.position.x,
+        y: g.player.position.y,
+        z: g.player.position.z,
+        yaw: g.player.yaw,
+        vx: 0,
+        vz: 0,
+      })
       if (input.consume('pause') && performance.now() - lockLostAt > 300) {
         if (g.mode === 'playing' || g.mode === 'countdown') pause()
         else if (g.mode === 'paused' && ui.screen === 'pause') resume()
@@ -212,7 +228,7 @@ async function boot(): Promise<void> {
     window.setTimeout(() => loader.startBackground(), 600)
   }, 250)
   // Debug/test hook (read-only use): smoke tests inspect match state through it.
-  ;(window as unknown as { __game: unknown }).__game = { game: g, ui, input, save, loader, audio }
+  ;(window as unknown as { __game: unknown }).__game = { game: g, ui, input, save, loader, audio, multiplayer, lobby }
 }
 
 function safeGet(key: string): string | null {

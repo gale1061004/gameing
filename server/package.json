@@ -1,0 +1,14 @@
+{
+  "name": "iron-rift-authoritative-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "node authoritative_server.mjs",
+    "test": "node --test test/authoritative_server.test.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "packageManager": "pnpm@10.18.0"
+}

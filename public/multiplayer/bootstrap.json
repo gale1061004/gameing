@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "build": "iron-rift-mp-v1",
+  "signalingUrl": "ws://127.0.0.1:8787/ws",
+  "iceTransportPolicy": "all"
+}
