@@ -3,10 +3,16 @@ export const MAX_MESSAGE_BYTES = 8192
 export const MAX_ROOM_LENGTH = 8
 export const MAX_NAME_LENGTH = 18
 
-export const SEATS = ['p1', 'p2', 'p3', 'p4'] as const
+export const SEATS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11', 'p12', 'p13', 'p14', 'p15', 'p16'] as const
 export type Seat = (typeof SEATS)[number]
 export type Role = Seat | 'spectator'
 export type Phase = 'waiting' | 'countdown' | 'live' | 'ended'
+export const CHARACTERS = ['operator', 'breacher', 'sentinel'] as const
+export type CharacterId = (typeof CHARACTERS)[number]
+export const VEHICLE_TYPES = ['ranger', 'buggy', 'hauler'] as const
+export type VehicleType = (typeof VEHICLE_TYPES)[number]
+export const VEHICLE_SKINS = ['ember', 'ice', 'hazard'] as const
+export type VehicleSkin = (typeof VEHICLE_SKINS)[number]
 
 export type PlayerPose = {
   id: string
@@ -20,6 +26,9 @@ export type PlayerPose = {
   vz: number
   seq: number
   vehicle: boolean
+  character: CharacterId
+  vehicleType: VehicleType
+  vehicleSkin: VehicleSkin
 }
 
 export type RoomState = {
@@ -40,6 +49,9 @@ export type HelloMessage = {
   displayName?: string
   spectator?: boolean
   resumeToken?: string
+  character?: CharacterId
+  vehicleType?: VehicleType
+  vehicleSkin?: VehicleSkin
 }
 
 export type PoseMessage = {
@@ -54,6 +66,9 @@ export type PoseMessage = {
   vx: number
   vz: number
   vehicle: boolean
+  character?: CharacterId
+  vehicleType?: VehicleType
+  vehicleSkin?: VehicleSkin
 }
 
 export type PingMessage = { type: 'ping'; marker: string; t: number }
@@ -117,6 +132,9 @@ export function parseClientMessage(text: string): ClientMessage | null {
     if (value.room !== undefined && (typeof value.room !== 'string' || !validRoom(value.room))) return null
     if (value.displayName !== undefined && typeof value.displayName !== 'string') return null
     if (value.resumeToken !== undefined && typeof value.resumeToken !== 'string') return null
+    if (value.character !== undefined && !CHARACTERS.includes(value.character as CharacterId)) return null
+    if (value.vehicleType !== undefined && !VEHICLE_TYPES.includes(value.vehicleType as VehicleType)) return null
+    if (value.vehicleSkin !== undefined && !VEHICLE_SKINS.includes(value.vehicleSkin as VehicleSkin)) return null
     return value as HelloMessage
   }
   if (value.type === 'ping') return isSafeInt(value.t) ? (value as PingMessage) : null
@@ -150,6 +168,9 @@ function validPlayer(value: unknown): value is PlayerPose {
   return typeof value.id === 'string' && value.id.length <= 64 && isSeat(value.seat) && typeof value.name === 'string'
     && value.name.length <= MAX_NAME_LENGTH && [value.x, value.y, value.z, value.yaw, value.vx, value.vz].every(isFiniteNumber) && isSafeInt(value.seq)
     && (value.vehicle === undefined || typeof value.vehicle === 'boolean')
+    && (value.character === undefined || CHARACTERS.includes(value.character as CharacterId))
+    && (value.vehicleType === undefined || VEHICLE_TYPES.includes(value.vehicleType as VehicleType))
+    && (value.vehicleSkin === undefined || VEHICLE_SKINS.includes(value.vehicleSkin as VehicleSkin))
 }
 
 function validRoomState(value: unknown, roomCode: string, lastRevision: number): value is RoomState {

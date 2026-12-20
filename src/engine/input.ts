@@ -5,7 +5,7 @@
 export type Action =
   | 'jump' | 'sprint' | 'fire' | 'ads' | 'reload' | 'slot1' | 'slot2' | 'slot3' | 'nextWeapon' | 'prevWeapon'
   | 'lastWeapon' | 'scoreboard' | 'pause' | 'confirm' | 'back' | 'slide' | 'grenade' | 'overdrive' | 'vehicle'
-export type InputMethod = 'keyboard' | 'gamepad'
+export type InputMethod = 'keyboard' | 'gamepad' | 'touch'
 
 const KEY_BINDINGS: Record<Action, string[]> = {
   jump: ['Space'],
@@ -50,6 +50,15 @@ export class Input {
   private pressed_ = new Map<Action, number>()
   private padPrev = new Set<Action>()
   private listeners: Array<() => void> = []
+  private readonly touchEnabled: boolean
+  private readonly touchHeld = new Set<Action>()
+  private readonly touchMove = { x: 0, y: 0 }
+  private touchOverlay?: HTMLElement
+  private touchStick?: HTMLElement
+  private movePointer: number | null = null
+  private lookPointer: number | null = null
+  private moveOrigin = { x: 0, y: 0 }
+  private lookLast = { x: 0, y: 0 }
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const on = <K extends keyof WindowEventMap>(target: Window | HTMLElement, type: K, fn: (e: WindowEventMap[K]) => void, opts?: AddEventListenerOptions) => {
@@ -95,6 +104,8 @@ export class Input {
       this.look.x += e.movementX * 0.0019
       this.look.y += e.movementY * 0.0019
     })
+    this.touchEnabled = navigator.maxTouchPoints > 0 || 'ontouchstart' in window
+    if (this.touchEnabled) this.createTouchControls()
   }
 
   private press(action: Action): void {
@@ -104,7 +115,7 @@ export class Input {
   /** Test hook: headless browsers cannot take pointer lock. */
   debugLock = false
   get locked(): boolean {
-    return this.debugLock || document.pointerLockElement === this.canvas
+    return this.debugLock || this.touchEnabled || document.pointerLockElement === this.canvas
   }
 
   lockPointer(): void {
@@ -120,6 +131,96 @@ export class Input {
   unlockPointer(): void {
     if (document.pointerLockElement) document.exitPointerLock()
     this.mouse.clear()
+  }
+
+  private createTouchControls(): void {
+    const root = document.getElementById('ui') ?? document.body
+    const overlay = document.createElement('div')
+    overlay.className = 'touch-controls'
+    overlay.innerHTML = `
+      <div class="touch-stick"><i></i></div>
+      <div class="touch-look"></div>
+      <div class="touch-actions">
+        <button data-touch-action="fire">FIRE</button>
+        <button data-touch-action="ads">ADS</button>
+        <button data-touch-action="jump">JUMP</button>
+        <button data-touch-action="vehicle">VEH</button>
+      </div>`
+    root.appendChild(overlay)
+    this.touchOverlay = overlay
+    this.touchStick = overlay.querySelector('.touch-stick i') ?? undefined
+    const stick = overlay.querySelector<HTMLElement>('.touch-stick')!
+    const look = overlay.querySelector<HTMLElement>('.touch-look')!
+    const radius = 54
+    const updateMove = (event: PointerEvent) => {
+      if (this.movePointer !== event.pointerId) return
+      const dx = event.clientX - this.moveOrigin.x
+      const dy = event.clientY - this.moveOrigin.y
+      const length = Math.min(radius, Math.hypot(dx, dy))
+      const angle = Math.atan2(dy, dx)
+      const x = Math.cos(angle) * length
+      const y = Math.sin(angle) * length
+      this.touchMove.x = x / radius
+      this.touchMove.y = -y / radius
+      if (this.touchStick) this.touchStick.style.transform = `translate(${x}px, ${y}px)`
+    }
+    const endMove = (event: PointerEvent) => {
+      if (this.movePointer !== event.pointerId) return
+      this.movePointer = null
+      this.touchMove.x = this.touchMove.y = 0
+      if (this.touchStick) this.touchStick.style.transform = ''
+    }
+    stick.addEventListener('pointerdown', event => {
+      event.preventDefault()
+      this.method = 'touch'
+      this.movePointer = event.pointerId
+      this.moveOrigin = { x: event.clientX, y: event.clientY }
+      stick.setPointerCapture(event.pointerId)
+      updateMove(event)
+    })
+    stick.addEventListener('pointermove', updateMove)
+    stick.addEventListener('pointerup', endMove)
+    stick.addEventListener('pointercancel', endMove)
+
+    const moveLook = (event: PointerEvent) => {
+      if (this.lookPointer !== event.pointerId) return
+      this.method = 'touch'
+      this.look.x += (event.clientX - this.lookLast.x) * 0.004
+      this.look.y += (event.clientY - this.lookLast.y) * 0.004
+      this.lookLast = { x: event.clientX, y: event.clientY }
+    }
+    const endLook = (event: PointerEvent) => { if (this.lookPointer === event.pointerId) this.lookPointer = null }
+    look.addEventListener('pointerdown', event => {
+      event.preventDefault()
+      this.method = 'touch'
+      this.lookPointer = event.pointerId
+      this.lookLast = { x: event.clientX, y: event.clientY }
+      look.setPointerCapture(event.pointerId)
+    })
+    look.addEventListener('pointermove', moveLook)
+    look.addEventListener('pointerup', endLook)
+    look.addEventListener('pointercancel', endLook)
+
+    for (const button of overlay.querySelectorAll<HTMLButtonElement>('[data-touch-action]')) {
+      const action = button.dataset.touchAction as Action
+      const release = (event: PointerEvent) => {
+        event.preventDefault()
+        this.touchHeld.delete(action)
+      }
+      button.addEventListener('pointerdown', event => {
+        event.preventDefault()
+        this.method = 'touch'
+        this.touchHeld.add(action)
+        this.press(action)
+        button.setPointerCapture(event.pointerId)
+      })
+      button.addEventListener('pointerup', release)
+      button.addEventListener('pointercancel', release)
+      this.listeners.push(() => {
+        button.removeEventListener('pointerup', release)
+        button.removeEventListener('pointercancel', release)
+      })
+    }
   }
 
   update(): void {
@@ -158,6 +259,12 @@ export class Input {
       }
       this.padPrev = now
     }
+    if (this.touchMove.x !== 0 || this.touchMove.y !== 0) {
+      x = this.touchMove.x
+      y = this.touchMove.y
+      this.method = 'touch'
+    }
+    for (const action of this.touchHeld) this.held_.add(action)
     const len = Math.hypot(x, y)
     this.move.x = len > 1 ? x / len : x
     this.move.y = len > 1 ? y / len : y
@@ -192,5 +299,7 @@ export class Input {
   dispose(): void {
     for (const off of this.listeners) off()
     this.listeners = []
+    this.touchOverlay?.remove()
+    this.touchOverlay = undefined
   }
 }

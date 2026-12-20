@@ -1,4 +1,4 @@
-import { BUILD, encode, type ClientMessage } from './protocol'
+import { BUILD, encode, type CharacterId, type ClientMessage, type VehicleSkin, type VehicleType } from './protocol'
 
 export type ConnectionState = 'stopped' | 'discovering' | 'connecting' | 'open' | 'retry' | 'unavailable'
 
@@ -7,6 +7,9 @@ export type ConnectionOptions = {
   displayName?: string
   spectator?: boolean
   resumeToken?: string
+  character?: CharacterId
+  vehicleType?: VehicleType
+  vehicleSkin?: VehicleSkin
 }
 
 export type ConnectionHooks = {
@@ -159,6 +162,9 @@ export class Connection {
         displayName: this.options.displayName,
         spectator: this.options.spectator,
         resumeToken: this.options.resumeToken,
+        character: this.options.character,
+        vehicleType: this.options.vehicleType,
+        vehicleSkin: this.options.vehicleSkin,
       })
     }
     socket.onmessage = event => {

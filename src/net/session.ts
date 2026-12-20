@@ -1,10 +1,11 @@
 import { bootstrapUrl, Connection, type ConnectionState } from './connection'
 import {
-  BUILD, parseServerMessage, type PoseMessage, type Role, type RoomState,
+  BUILD, parseServerMessage, type CharacterId, type PoseMessage, type Role, type RoomState, type VehicleSkin, type VehicleType,
 } from './protocol'
 
 export type MultiplayerStatus = ConnectionState | 'connected'
 export type LocalPose = Omit<PoseMessage, 'type' | 'marker' | 'room' | 'seq'>
+export type MultiplayerProfile = { character: CharacterId; vehicleType: VehicleType; vehicleSkin: VehicleSkin }
 export type SessionHooks = {
   status?(status: MultiplayerStatus, detail: string): void
   room?(room: RoomState | null, role: Role | null): void
@@ -13,6 +14,7 @@ export type SessionHooks = {
 const RESUME_PREFIX = 'ironrift.resume.'
 const POSE_INTERVAL = 1 / 20
 const PING_INTERVAL = 5
+const DEFAULT_PROFILE: MultiplayerProfile = { character: 'operator', vehicleType: 'ranger', vehicleSkin: 'ember' }
 
 export class MultiplayerSession {
   readonly connection: Connection
@@ -29,6 +31,7 @@ export class MultiplayerSession {
   private revision = 0
   private bootstrap = ''
   private lastDetail = 'OFFLINE NETWORK'
+  private profile: MultiplayerProfile = { ...DEFAULT_PROFILE }
 
   constructor(hooks: SessionHooks = {}) {
     this.hooks = hooks
@@ -41,18 +44,20 @@ export class MultiplayerSession {
     })
   }
 
-  create(displayName = 'RIFT RUNNER'): void {
-    this.connect('', displayName, false)
+  create(displayName = 'RIFT RUNNER', profile = this.profile): void {
+    this.connect('', displayName, false, profile)
   }
 
-  join(code: string, displayName = 'RIFT RUNNER', spectator = false): void {
+  join(code: string, displayName = 'RIFT RUNNER', spectator = false, profile = this.profile): void {
     const room = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
     if (room.length < 4) {
       this.setStatus('unavailable', 'ROOM CODE NEEDS 4–8 CHARACTERS')
       return
     }
-    this.connect(room, displayName, spectator)
+    this.connect(room, displayName, spectator, profile)
   }
+
+  setProfile(profile: MultiplayerProfile): void { this.profile = { ...profile } }
 
   leave(): void {
     if (this.connection.state === 'open' && this.roomCode) {
@@ -94,9 +99,10 @@ export class MultiplayerSession {
   get detail(): string { return this.lastDetail }
   get connected(): boolean { return this.connection.state === 'open' && !!this.room }
 
-  private connect(room: string, displayName: string, spectator: boolean): void {
+  private connect(room: string, displayName: string, spectator: boolean, profile: MultiplayerProfile): void {
     this.leave()
     this.displayName = displayName.trim().slice(0, 18) || 'RIFT RUNNER'
+    this.profile = { ...profile }
     this.roomCode = room
     this.resumeToken = room ? this.readResume(room) : ''
     this.bootstrap = bootstrapUrl(window.location.href)
@@ -105,6 +111,9 @@ export class MultiplayerSession {
       displayName: this.displayName,
       spectator,
       resumeToken: this.resumeToken || undefined,
+      character: this.profile.character,
+      vehicleType: this.profile.vehicleType,
+      vehicleSkin: this.profile.vehicleSkin,
     })
   }
 

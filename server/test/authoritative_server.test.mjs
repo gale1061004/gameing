@@ -68,7 +68,7 @@ test.after(async () => {
 
 test('creates and isolates rooms, relays poses, and resumes a seat', async () => {
   const a = await open()
-  send(a.ws, { type: 'hello', displayName: 'ALPHA' })
+  send(a.ws, { type: 'hello', displayName: 'ALPHA', character: 'breacher', vehicleType: 'buggy', vehicleSkin: 'ice' })
   const welcomeA = await a.next(message => message.type === 'welcome')
   assert.match(welcomeA.room.code, /^[A-Z0-9]{6}$/)
   assert.equal(welcomeA.role, 'p1')
@@ -87,6 +87,9 @@ test('creates and isolates rooms, relays poses, and resumes a seat', async () =>
   const snapshot = await b.next(message => message.type === 'snapshot' && message.room.players.some(player => player.seat === 'p1' && player.seq === 1))
   assert.equal(snapshot.room.players.find(player => player.seat === 'p1').name, 'ALPHA')
   assert.equal(snapshot.room.players.find(player => player.seat === 'p1').vehicle, true)
+  assert.equal(snapshot.room.players.find(player => player.seat === 'p1').character, 'breacher')
+  assert.equal(snapshot.room.players.find(player => player.seat === 'p1').vehicleType, 'buggy')
+  assert.equal(snapshot.room.players.find(player => player.seat === 'p1').vehicleSkin, 'ice')
 
   const token = welcomeA.resumeToken
   await close(a.ws)

@@ -12,6 +12,9 @@ export type RemotePose = {
   vx: number
   vz: number
   vehicle?: boolean
+  character?: 'operator' | 'breacher' | 'sentinel'
+  vehicleType?: 'ranger' | 'buggy' | 'hauler'
+  vehicleSkin?: 'ember' | 'ice' | 'hazard'
 }
 
 /** Client-side presentation for one authoritative remote seat. */
@@ -28,6 +31,8 @@ export class RemoteAvatar {
   private initialized = false
   private driving = false
   private stale = 0
+  private styledSkin = ''
+  private styledType = ''
 
   constructor(scene: THREE.Scene, asset: RobotAsset, vm: VmAssets, vehicleSource: THREE.Group, pose: RemotePose) {
     this.id = pose.id
@@ -51,12 +56,35 @@ export class RemoteAvatar {
     this.targetYaw = pose.yaw
     this.velocity.set(pose.vx, 0, pose.vz)
     this.driving = pose.vehicle === true
+    this.styleVehicle(pose.vehicleType, pose.vehicleSkin)
     this.stale = 0
     if (immediate || !this.initialized) {
       this.position.copy(this.target)
       this.yaw = this.targetYaw
       this.initialized = true
     }
+  }
+
+  private styleVehicle(type = 'ranger', skin = 'ember'): void {
+    if (type === this.styledType && skin === this.styledSkin) return
+    this.styledType = type
+    this.styledSkin = skin
+    const scale = type === 'buggy' ? [0.82, 0.82, 1.16] : type === 'hauler' ? [1.2, 1.08, 0.9] : [1, 1, 1]
+    this.vehicleRoot.scale.set(scale[0], scale[1], scale[2])
+    const color = skin === 'ice' ? '#5ab9db' : skin === 'hazard' ? '#d2a32f' : '#d66b2a'
+    this.vehicleRoot.traverse(object => {
+      const mesh = object as THREE.Mesh
+      if (!mesh.isMesh || mesh.userData.remoteStyled) return
+      mesh.userData.remoteStyled = true
+      const materials = Array.isArray(mesh.material) ? mesh.material.map(material => material.clone()) : mesh.material.clone()
+      mesh.material = materials
+      const list = Array.isArray(materials) ? materials : [materials]
+      for (const material of list) {
+        const tintable = material as THREE.Material & { color?: THREE.Color; emissive?: THREE.Color }
+        tintable.color?.set(color)
+        tintable.emissive?.set(color)
+      }
+    })
   }
 
   update(dt: number): void {

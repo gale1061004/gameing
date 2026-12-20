@@ -8,7 +8,7 @@ const HOST = process.env.HOST || '127.0.0.1'
 const PORT = Number(process.env.PORT || 8787)
 const MAX_ROOMS = 128
 const MAX_CLIENTS = 256
-const MAX_PLAYERS = 4
+const MAX_PLAYERS = 16
 const MAX_SPECTATORS = 8
 const MAX_MESSAGES_PER_SECOND = 60
 const MAX_BUFFERED_BYTES = 64 * 1024
@@ -30,6 +30,10 @@ const cleanRoom = value => {
   return validRoom(code) ? code : ''
 }
 const cleanName = value => String(value || '').replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 18) || 'RIFT RUNNER'
+const CHARACTER_IDS = new Set(['operator', 'breacher', 'sentinel'])
+const VEHICLE_TYPES = new Set(['ranger', 'buggy', 'hauler'])
+const VEHICLE_SKINS = new Set(['ember', 'ice', 'hazard'])
+const pick = (value, allowed, fallback) => allowed.has(value) ? value : fallback
 const token = () => randomBytes(24).toString('base64url')
 const roomCode = () => {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -45,7 +49,7 @@ const send = (ws, payload) => {
 const errorMessage = (ws, code, message) => send(ws, { type: 'error', marker: MARKER, code, message })
 
 function emptySeat() {
-  return { token: token(), socket: null, disconnectedAt: 0, name: 'RIFT RUNNER', seq: 0, pose: null }
+  return { token: token(), socket: null, disconnectedAt: 0, name: 'RIFT RUNNER', character: 'operator', vehicleType: 'ranger', vehicleSkin: 'ember', seq: 0, pose: null }
 }
 
 class Room {
@@ -79,6 +83,9 @@ class Room {
         seat: `p${index + 1}`,
         name: seat.name,
         ...(seat.pose || { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, seq: 0, vehicle: false }),
+        character: seat.character,
+        vehicleType: seat.vehicleType,
+        vehicleSkin: seat.vehicleSkin,
       }] : []),
     }
   }
@@ -118,6 +125,9 @@ class Room {
     seat.socket = ws
     seat.disconnectedAt = 0
     seat.name = cleanName(hello.displayName)
+    seat.character = pick(hello.character, CHARACTER_IDS, 'operator')
+    seat.vehicleType = pick(hello.vehicleType, VEHICLE_TYPES, 'ranger')
+    seat.vehicleSkin = pick(hello.vehicleSkin, VEHICLE_SKINS, 'ember')
     seat.id ||= randomUUID()
     seat.seq = 0
     ws.role = `p${index + 1}`

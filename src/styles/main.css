@@ -453,6 +453,12 @@ body[data-screen='pause'] .screen-hud, body[data-screen='settings'] .screen-hud,
 .mp-field span { font: 700 11px var(--display); letter-spacing: 0.18em; color: #9acfe0; }
 .mp-field input { min-width: 0; padding: 10px 12px; border: 1px solid rgba(105, 207, 240, 0.28); background: rgba(0, 0, 0, 0.36); color: #f4fdff; font: 700 16px var(--display); letter-spacing: 0.14em; text-transform: uppercase; outline: none; }
 .mp-field input:focus { border-color: #63dbff; box-shadow: 0 0 14px rgba(68, 203, 255, 0.25); }
+.mp-field select { min-width: 0; padding: 10px 12px; border: 1px solid rgba(105, 207, 240, 0.28); background: rgba(0, 0, 0, 0.5); color: #f4fdff; font: 700 14px var(--display); letter-spacing: 0.12em; text-transform: uppercase; outline: none; }
+.mp-field select:focus { border-color: #63dbff; box-shadow: 0 0 14px rgba(68, 203, 255, 0.25); }
+.mp-loadout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 12px; }
+.mp-loadout .mp-field { display: block; margin: 0; }
+.mp-loadout .mp-field span { display: block; margin-bottom: 5px; }
+.mp-loadout select { width: 100%; padding-inline: 8px; font-size: 12px; }
 .mp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
 .mp-actions .btn, .mp-join, .mp-copy, .mp-close { min-width: 0; justify-content: center; padding: 11px 14px; font-size: 13px; letter-spacing: 0.12em; }
 .mp-actions .btn:not(.primary), .mp-join, .mp-copy { box-shadow: inset 0 0 0 1px rgba(105, 207, 240, 0.24); }
@@ -467,10 +473,23 @@ body[data-screen='pause'] .screen-hud, body[data-screen='settings'] .screen-hud,
 .mp-status[data-state='retry'], .mp-status[data-state='discovering'], .mp-status[data-state='connecting'] { color: var(--amber-hi); animation: blink 1.1s steps(2) infinite; }
 .mp-detail { min-height: 1.4em; margin-top: 6px; color: var(--dim); font: 500 12px var(--display); letter-spacing: 0.04em; user-select: text; }
 .mp-close { width: 100%; margin-top: 18px; color: var(--dim); }
+
+/* ─── mobile FPS controls ─────────────────────────────────────────────── */
+.touch-controls { display: none; position: absolute; inset: 0; z-index: 80; pointer-events: none; touch-action: none; }
+body[data-screen='hud'] .touch-controls, body[data-screen='countdown'] .touch-controls { display: block; }
+.touch-stick, .touch-look { position: absolute; bottom: 7vh; width: 142px; height: 142px; border: 1px solid rgba(150, 220, 255, 0.32); border-radius: 50%; background: radial-gradient(circle, rgba(100, 210, 255, 0.12), rgba(0, 0, 0, 0.08)); pointer-events: auto; touch-action: none; }
+.touch-stick { left: 5vw; }
+.touch-look { right: 5vw; opacity: 0.34; }
+.touch-stick::before { content: 'MOVE'; position: absolute; inset: 0; display: grid; place-items: center; color: rgba(190, 235, 255, 0.48); font: 700 10px var(--display); letter-spacing: 0.2em; }
+.touch-stick i { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border: 1px solid rgba(120, 225, 255, 0.8); border-radius: 50%; background: rgba(66, 180, 220, 0.3); box-shadow: 0 0 20px rgba(60, 190, 255, 0.25); }
+.touch-actions { position: absolute; right: 7vw; bottom: 23vh; display: grid; grid-template-columns: repeat(2, 64px); gap: 8px; pointer-events: auto; }
+.touch-actions button { width: 64px; height: 42px; border: 1px solid rgba(150, 220, 255, 0.45); background: rgba(5, 18, 25, 0.56); color: #d9f8ff; font: 700 10px var(--display); letter-spacing: 0.1em; touch-action: none; }
+.touch-actions button:active { background: rgba(62, 196, 239, 0.55); color: #fff; }
 @media (max-width: 560px) {
   .title-left { left: 18px; right: 18px; }
   .btn { min-width: 0; }
   .mp-card { padding: 24px 20px 20px; }
   .mp-field { grid-template-columns: 1fr; gap: 5px; }
   .mp-actions { grid-template-columns: 1fr; }
+  .mp-loadout { grid-template-columns: 1fr; gap: 2px; }
 }
