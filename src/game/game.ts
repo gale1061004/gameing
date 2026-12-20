@@ -19,6 +19,8 @@ import { Pickups, Props } from './props'
 import { wornPaint, type RobotLook } from './robot'
 import { PlayerBody } from './playerbody'
 import { Vehicle } from './vehicle'
+import { RemoteAvatar } from './remote'
+import type { Role, RoomState } from '../net/protocol'
 import { computeScore, createMatch, leader, placement, recordShot, registerKill, splashDamage, standings, tick, type MatchState, type Medal } from './rules'
 import type { Staged, StageId } from './stages'
 import { tuning } from './tuning'
@@ -312,6 +314,7 @@ export class Game implements CombatWorld {
   private driving = false
   private readonly vehicleCam = new THREE.Vector3()
   private readonly vehicleExit = new THREE.Vector3()
+  private readonly remotes = new Map<string, RemoteAvatar>()
 
   constructor(
     readonly renderer: Renderer,
@@ -413,6 +416,51 @@ export class Game implements CombatWorld {
     this.scene.add(this.shardMesh)
     this.physics.world.step()
     this.enterAttract()
+  }
+
+  /** Apply the latest authoritative room snapshot to remote character/vehicle presentation. */
+  syncRemotePlayers(room: RoomState | null, localRole: Role | null): void {
+    if (!room || !this.staged.player) return
+    const incoming = new Set<string>()
+    for (const player of room.players) {
+      if (player.seat === localRole) continue
+      incoming.add(player.id)
+      let remote = this.remotes.get(player.id)
+      if (!remote) {
+        remote = new RemoteAvatar(this.scene, this.staged.player, this.staged.vm, this.vehicle.root, player)
+        this.remotes.set(player.id, remote)
+      }
+      remote.applyPose(player)
+    }
+    for (const [id, remote] of this.remotes) {
+      if (incoming.has(id)) continue
+      remote.dispose(this.scene)
+      this.remotes.delete(id)
+    }
+  }
+
+  /** Network representation of the local player, including whether the vehicle is occupied. */
+  networkPose(): { x: number; y: number; z: number; yaw: number; vx: number; vz: number; vehicle: boolean } {
+    if (this.driving) {
+      return {
+        x: this.vehicle.position.x,
+        y: this.vehicle.position.y,
+        z: this.vehicle.position.z,
+        yaw: this.vehicle.yaw,
+        vx: -Math.sin(this.vehicle.yaw) * this.vehicle.speed,
+        vz: -Math.cos(this.vehicle.yaw) * this.vehicle.speed,
+        vehicle: true,
+      }
+    }
+    return {
+      x: this.player.position.x,
+      y: this.player.position.y,
+      z: this.player.position.z,
+      yaw: this.player.yaw,
+      vx: this.player.velocity.x,
+      vz: this.player.velocity.z,
+      vehicle: false,
+    }
   }
 
   private makeBot(id: number, name: string, kind: BotKind, color: string, visor: string, lookOverride?: RobotLook): Bot {
@@ -1814,6 +1862,7 @@ export class Game implements CombatWorld {
     const t = this.time * 22
     const shake = { x: (Math.sin(t * 1.3) + Math.sin(t * 2.9) * 0.5) * 0.035 * sh, y: (Math.sin(t * 1.7 + 1) + Math.sin(t * 3.3) * 0.5) * 0.035 * sh, r: Math.sin(t * 1.1 + 2) * 0.03 * sh }
     for (const b of this.bots) if (b.alive || b.parts.root.visible) b.render(alpha)
+    for (const remote of this.remotes.values()) remote.update(frameDt)
     if (!this.body && this.staged.player) {
       this.body = new PlayerBody(this.staged.player, this.staged.vm)
       this.scene.add(this.body.parts.root)

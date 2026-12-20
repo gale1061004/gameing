@@ -68,7 +68,15 @@ export class Connection {
           this.set('unavailable')
           return
         }
-        this.endpoint = value.signalingUrl
+        const configured = new URL(value.signalingUrl)
+        const page = new URL(window.location.href)
+        const localServer = configured.hostname === '127.0.0.1' || configured.hostname === 'localhost'
+        // The checked-in bootstrap is intentionally local for offline development. On a published
+        // HTTPS build, prefer the same-origin reverse-proxied WSS endpoint instead of each user's
+        // own loopback interface. A public server still needs to expose /ws at that origin.
+        this.endpoint = localServer && page.hostname !== '127.0.0.1' && page.hostname !== 'localhost'
+          ? `${page.protocol === 'https:' ? 'wss:' : 'ws:'}//${page.host}/ws`
+          : configured.href
         this.open()
       })
   }

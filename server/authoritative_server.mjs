@@ -78,7 +78,7 @@ class Room {
         id: seat.id,
         seat: `p${index + 1}`,
         name: seat.name,
-        ...(seat.pose || { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, seq: 0 }),
+        ...(seat.pose || { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, seq: 0, vehicle: false }),
       }] : []),
     }
   }
@@ -155,7 +155,7 @@ class Room {
     if (![message.x, message.y, message.z, message.yaw, message.vx, message.vz].every(finite)) return
     if (Math.abs(message.x) > 250 || Math.abs(message.y) > 80 || Math.abs(message.z) > 250 || Math.abs(message.yaw) > 1000 || Math.hypot(message.vx, message.vz) > 100) return
     seat.seq = message.seq
-    seat.pose = { x: message.x, y: message.y, z: message.z, yaw: message.yaw, vx: message.vx, vz: message.vz, seq: message.seq }
+    seat.pose = { x: message.x, y: message.y, z: message.z, yaw: message.yaw, vx: message.vx, vz: message.vz, seq: message.seq, vehicle: message.vehicle === true }
     this.lastActivity = Date.now()
   }
 

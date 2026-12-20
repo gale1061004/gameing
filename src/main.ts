@@ -6,6 +6,7 @@ import { GameLoop } from './engine/loop'
 import { SAVE_KEY, SaveStore, type SaveData } from './engine/save'
 import type { Game, GameMode } from './game/game'
 import { MultiplayerSession } from './net/session'
+import type { Role, RoomState } from './net/protocol'
 import { Ui } from './ui/ui'
 import { MultiplayerLobby } from './ui/multiplayer'
 
@@ -87,9 +88,16 @@ async function boot(): Promise<void> {
     pickPerk,
   })
   let lobby: MultiplayerLobby | undefined
+  let latestRoom: RoomState | null = null
+  let latestRole: Role | null = null
   const multiplayer = new MultiplayerSession({
     status: (status, detail) => lobby?.update(status, detail, multiplayer.room, multiplayer.role),
-    room: (room, role) => lobby?.update(multiplayer.connection.state === 'open' ? 'connected' : multiplayer.connection.state, multiplayer.detail, room, role),
+    room: (room, role) => {
+      latestRoom = room
+      latestRole = role
+      game?.syncRemotePlayers(room, role)
+      lobby?.update(multiplayer.connection.state === 'open' ? 'connected' : multiplayer.connection.state, multiplayer.detail, room, role)
+    },
   })
   lobby = new MultiplayerLobby(multiplayer)
   ui.show('boot')
@@ -152,6 +160,7 @@ async function boot(): Promise<void> {
     },
   })
   applySettings(save.data)
+  game.syncRemotePlayers(latestRoom, latestRole)
   const g = game
   if (import.meta.env.DEV) {
     const [{ registerGameTuning }, { tuning }] = await Promise.all([import('../scripts/manus-tuning/adapter.js'), import('./game/tuning')])
@@ -170,14 +179,7 @@ async function boot(): Promise<void> {
       // Real frame time drives the VFX budget (bulk emitters shed particles when frames run long).
       g.fx.frameTime(frameSeconds * 1000)
       input.update()
-      multiplayer.tick(frameSeconds, {
-        x: g.player.position.x,
-        y: g.player.position.y,
-        z: g.player.position.z,
-        yaw: g.player.yaw,
-        vx: 0,
-        vz: 0,
-      })
+      multiplayer.tick(frameSeconds, g.networkPose())
       if (input.consume('pause') && performance.now() - lockLostAt > 300) {
         if (g.mode === 'playing' || g.mode === 'countdown') pause()
         else if (g.mode === 'paused' && ui.screen === 'pause') resume()

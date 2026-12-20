@@ -19,6 +19,7 @@ export type PlayerPose = {
   vx: number
   vz: number
   seq: number
+  vehicle: boolean
 }
 
 export type RoomState = {
@@ -52,6 +53,7 @@ export type PoseMessage = {
   yaw: number
   vx: number
   vz: number
+  vehicle: boolean
 }
 
 export type PingMessage = { type: 'ping'; marker: string; t: number }
@@ -147,6 +149,7 @@ function validPlayer(value: unknown): value is PlayerPose {
   if (!isRecord(value)) return false
   return typeof value.id === 'string' && value.id.length <= 64 && isSeat(value.seat) && typeof value.name === 'string'
     && value.name.length <= MAX_NAME_LENGTH && [value.x, value.y, value.z, value.yaw, value.vx, value.vz].every(isFiniteNumber) && isSafeInt(value.seq)
+    && (value.vehicle === undefined || typeof value.vehicle === 'boolean')
 }
 
 function validRoomState(value: unknown, roomCode: string, lastRevision: number): value is RoomState {
