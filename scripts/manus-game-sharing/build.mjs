@@ -4,7 +4,7 @@ import { basename } from 'node:path'
 import { assembleThreejsShareSite, GameSharingValidationError } from './metadata.mjs'
 
 // Publication metadata is public project content; no runtime credentials are embedded here.
-const publicationOrigin = "https://iron-rift.manustest.game"
+const publicationOrigin = "https://ironrift-ezphujq5.manus.game"
 const outputDirectory = "dist"
 const projectTitle = "Iron Rift: Outlands"
 // Run the original script through the invoking package manager, preserving argument quoting.
