@@ -67,6 +67,7 @@ class Room {
   connectedSeats() { return this.seats.filter(seat => seat.socket?.readyState === WebSocket.OPEN).length }
   connectedSpectators() { return [...this.spectators].filter(ws => ws.readyState === WebSocket.OPEN).length }
   seatIndex(ws) { return this.seats.findIndex(seat => seat.socket === ws) }
+  seatIndexByRole(role) { return /^p(?:[1-9]|1[0-6])$/.test(String(role)) ? Number(String(role).slice(1)) - 1 : -1 }
   hasCapacity() { return this.seats.some(seat => !seat.token || !seat.disconnectedAt) }
 
   state() {
@@ -167,6 +168,24 @@ class Room {
     seat.seq = message.seq
     seat.pose = { x: message.x, y: message.y, z: message.z, yaw: message.yaw, vx: message.vx, vz: message.vz, seq: message.seq, vehicle: message.vehicle === true }
     this.lastActivity = Date.now()
+  }
+
+  chat(ws, message) {
+    const index = this.seatIndex(ws)
+    if (index < 0 || message.room !== this.code) return
+    const text = String(message.text || '').trim().slice(0, 240)
+    if (!text) return
+    this.lastActivity = Date.now()
+    this.broadcast({ type: 'chat', marker: MARKER, room: this.code, from: `p${index + 1}`, name: this.seats[index].name, text, t: Date.now() })
+  }
+
+  voiceSignal(ws, message) {
+    const fromIndex = this.seatIndex(ws)
+    const targetIndex = this.seatIndexByRole(message.to)
+    if (fromIndex < 0 || targetIndex < 0 || message.room !== this.code || fromIndex === targetIndex) return
+    const target = this.seats[targetIndex].socket
+    if (!target || target.readyState !== WebSocket.OPEN) return
+    send(target, { type: 'voice_signal', marker: MARKER, room: this.code, from: `p${fromIndex + 1}`, kind: message.kind, data: message.data })
   }
 
   tick(now) {
@@ -285,6 +304,13 @@ websocketServer.on('connection', (ws, requestUrl) => {
     }
     if (!room) return
     if (message.type === 'pose' && ws.role !== 'spectator') room.pose(ws, message)
+    else if (message.type === 'chat' && ws.role !== 'spectator') {
+      const now = Date.now()
+      if (now - (ws.lastChatAt || 0) < 250) { errorMessage(ws, 'rate_limited', 'CHAT RATE EXCEEDED'); return }
+      ws.lastChatAt = now
+      room.chat(ws, message)
+    }
+    else if (message.type === 'voice_signal' && ws.role !== 'spectator') room.voiceSignal(ws, message)
     else if (message.type === 'ping' && safeInt(message.t)) send(ws, { type: 'pong', marker: MARKER, t: message.t })
     else if (message.type === 'leave') ws.close(1000, 'left room')
     else if (message.type !== 'pose') errorMessage(ws, 'invalid_message', 'UNKNOWN MESSAGE')

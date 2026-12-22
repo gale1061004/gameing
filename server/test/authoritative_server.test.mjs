@@ -82,6 +82,15 @@ test('creates and isolates rooms, relays poses, and resumes a seat', async () =>
   assert.equal(welcomeB.role, 'p2')
   await a.next(message => message.type === 'room' && message.room.connectedSeats === 2)
 
+  send(a.ws, { type: 'chat', room, text: 'hello rift' })
+  const chat = await b.next(message => message.type === 'chat' && message.text === 'hello rift')
+  assert.equal(chat.from, 'p1')
+  assert.equal(chat.name, 'ALPHA')
+  send(a.ws, { type: 'voice_signal', room, to: 'p2', kind: 'offer', data: '{"type":"offer"}' })
+  const signal = await b.next(message => message.type === 'voice_signal' && message.kind === 'offer')
+  assert.equal(signal.from, 'p1')
+  assert.equal(signal.data, '{"type":"offer"}')
+
   await new Promise(resolve => setTimeout(resolve, 3300))
   send(a.ws, { type: 'pose', room, seq: 1, x: 1, y: 1, z: 2, yaw: 0.3, vx: 0, vz: -1, vehicle: true })
   const snapshot = await b.next(message => message.type === 'snapshot' && message.room.players.some(player => player.seat === 'p1' && player.seq === 1))

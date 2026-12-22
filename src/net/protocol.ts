@@ -73,7 +73,10 @@ export type PoseMessage = {
 
 export type PingMessage = { type: 'ping'; marker: string; t: number }
 export type LeaveMessage = { type: 'leave'; marker: string; room: string }
-export type ClientMessage = HelloMessage | PoseMessage | PingMessage | LeaveMessage
+export type ChatSendMessage = { type: 'chat'; marker: string; room: string; text: string }
+export type VoiceSignalKind = 'offer' | 'answer' | 'candidate'
+export type VoiceSignalMessage = { type: 'voice_signal'; marker: string; room: string; to: Seat; kind: VoiceSignalKind; data: string }
+export type ClientMessage = HelloMessage | PoseMessage | PingMessage | LeaveMessage | ChatSendMessage | VoiceSignalMessage
 
 export type WelcomeMessage = {
   type: 'welcome'
@@ -87,12 +90,14 @@ export type PlayerJoinedMessage = { type: 'player_joined'; marker: string; room:
 export type PlayerLeftMessage = { type: 'player_left'; marker: string; room: string; playerId: string; seat: Seat }
 export type SnapshotMessage = { type: 'snapshot'; marker: string; room: RoomState }
 export type PongMessage = { type: 'pong'; marker: string; t: number }
+export type ChatEvent = { type: 'chat'; marker: string; room: string; from: Seat; name: string; text: string; t: number }
+export type VoiceSignalEvent = { type: 'voice_signal'; marker: string; room: string; from: Seat; kind: VoiceSignalKind; data: string }
 export type ErrorCode = 'invalid_message' | 'incompatible_build' | 'room_full' | 'room_not_found' | 'resume_expired' | 'rate_limited' | 'server_busy'
 export type ErrorMessage = { type: 'error'; marker: string; code: ErrorCode; message: string }
-export type ServerMessage = WelcomeMessage | RoomMessage | PlayerJoinedMessage | PlayerLeftMessage | SnapshotMessage | PongMessage | ErrorMessage
+export type ServerMessage = WelcomeMessage | RoomMessage | PlayerJoinedMessage | PlayerLeftMessage | SnapshotMessage | PongMessage | ChatEvent | VoiceSignalEvent | ErrorMessage
 
-const TYPES = new Set(['hello', 'pose', 'ping', 'leave'])
-const SERVER_TYPES = new Set(['welcome', 'room', 'player_joined', 'player_left', 'snapshot', 'pong', 'error'])
+const TYPES = new Set(['hello', 'pose', 'ping', 'leave', 'chat', 'voice_signal'])
+const SERVER_TYPES = new Set(['welcome', 'room', 'player_joined', 'player_left', 'snapshot', 'pong', 'chat', 'voice_signal', 'error'])
 const ROOM_RE = /^[A-Z0-9]{4,8}$/
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
@@ -139,6 +144,13 @@ export function parseClientMessage(text: string): ClientMessage | null {
   }
   if (value.type === 'ping') return isSafeInt(value.t) ? (value as PingMessage) : null
   if (value.type === 'leave') return typeof value.room === 'string' && validRoom(value.room) ? (value as LeaveMessage) : null
+  if (value.type === 'chat') return typeof value.room === 'string' && validRoom(value.room) && typeof value.text === 'string' && value.text.trim().length > 0 && value.text.length <= 240
+    ? value as ChatSendMessage
+    : null
+  if (value.type === 'voice_signal') return typeof value.room === 'string' && validRoom(value.room) && isSeat(value.to)
+    && ['offer', 'answer', 'candidate'].includes(String(value.kind)) && typeof value.data === 'string' && value.data.length <= 12000
+    ? value as VoiceSignalMessage
+    : null
   return isSafeInt(value.seq) && typeof value.room === 'string' && validRoom(value.room)
     && [value.x, value.y, value.z, value.yaw, value.vx, value.vz].every(isFiniteNumber)
     ? (value as PoseMessage)
@@ -152,6 +164,12 @@ export function parseServerMessage(text: string, roomCode = '', lastRevision = 0
   if (!isRecord(value) || typeof value.type !== 'string' || !SERVER_TYPES.has(value.type) || value.marker !== BUILD) return null
   if (value.type === 'pong') return isSafeInt(value.t) ? value as PongMessage : null
   if (value.type === 'error') return typeof value.code === 'string' && typeof value.message === 'string' ? value as ErrorMessage : null
+  if (value.type === 'chat') return value.room === roomCode && isSeat(value.from) && typeof value.name === 'string' && typeof value.text === 'string' && value.text.length <= 240 && isSafeInt(value.t)
+    ? value as ChatEvent
+    : null
+  if (value.type === 'voice_signal') return value.room === roomCode && isSeat(value.from) && ['offer', 'answer', 'candidate'].includes(String(value.kind)) && typeof value.data === 'string'
+    ? value as VoiceSignalEvent
+    : null
   if (value.type === 'welcome') return validRoomState(value.room, roomCode, 0) && (isSeat(value.role) || value.role === 'spectator') && typeof value.resumeToken === 'string'
     ? value as WelcomeMessage
     : null

@@ -9,6 +9,7 @@ import { MultiplayerSession } from './net/session'
 import type { Role, RoomState } from './net/protocol'
 import { Ui } from './ui/ui'
 import { MultiplayerLobby } from './ui/multiplayer'
+import { MultiplayerComms } from './ui/multiplayer-comms'
 
 /**
  * Boot flow (staged streaming):
@@ -88,6 +89,7 @@ async function boot(): Promise<void> {
     pickPerk,
   })
   let lobby: MultiplayerLobby | undefined
+  let comms: MultiplayerComms | undefined
   let latestRoom: RoomState | null = null
   let latestRole: Role | null = null
   const multiplayer = new MultiplayerSession({
@@ -96,10 +98,14 @@ async function boot(): Promise<void> {
       latestRoom = room
       latestRole = role
       game?.syncRemotePlayers(room, role)
+      comms?.setRoom(room, role)
       lobby?.update(multiplayer.connection.state === 'open' ? 'connected' : multiplayer.connection.state, multiplayer.detail, room, role)
     },
+    chat: message => comms?.receiveChat(message),
+    voiceSignal: message => comms?.receiveVoiceSignal(message),
   })
   lobby = new MultiplayerLobby(multiplayer)
+  comms = new MultiplayerComms(multiplayer)
   ui.show('boot')
   applySettings(save.data)
   // Keep the spark layer and loading tips alive while the heavy modules download.

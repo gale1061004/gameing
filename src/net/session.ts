@@ -1,6 +1,6 @@
 import { bootstrapUrl, Connection, type ConnectionState } from './connection'
 import {
-  BUILD, parseServerMessage, type CharacterId, type PoseMessage, type Role, type RoomState, type VehicleSkin, type VehicleType,
+  BUILD, parseServerMessage, type CharacterId, type ChatEvent, type PoseMessage, type Role, type RoomState, type VehicleSkin, type VehicleType, type VoiceSignalEvent, type VoiceSignalKind,
 } from './protocol'
 
 export type MultiplayerStatus = ConnectionState | 'connected'
@@ -9,6 +9,8 @@ export type MultiplayerProfile = { character: CharacterId; vehicleType: VehicleT
 export type SessionHooks = {
   status?(status: MultiplayerStatus, detail: string): void
   room?(room: RoomState | null, role: Role | null): void
+  chat?(message: ChatEvent): void
+  voiceSignal?(message: VoiceSignalEvent): void
 }
 
 const RESUME_PREFIX = 'ironrift.resume.'
@@ -95,6 +97,19 @@ export class MultiplayerSession {
     return navigator.clipboard?.writeText(url.href).then(() => true).catch(() => false) ?? Promise.resolve(false)
   }
 
+  sendChat(text: string): boolean {
+    const clean = text.trim().slice(0, 240)
+    if (!clean || !this.connected || !this.roomCode || this.role === 'spectator') return false
+    this.connection.send({ type: 'chat', marker: BUILD, room: this.roomCode, text: clean })
+    return true
+  }
+
+  sendVoiceSignal(to: VoiceSignalEvent['from'], kind: VoiceSignalKind, data: string): boolean {
+    if (!this.connected || !this.roomCode || this.role === 'spectator' || to === this.role) return false
+    this.connection.send({ type: 'voice_signal', marker: BUILD, room: this.roomCode, to, kind, data })
+    return true
+  }
+
   get code(): string { return this.roomCode }
   get detail(): string { return this.lastDetail }
   get connected(): boolean { return this.connection.state === 'open' && !!this.room }
@@ -138,6 +153,14 @@ export class MultiplayerSession {
     }
     if (message.type === 'error') {
       this.setStatus('unavailable', message.message)
+      return
+    }
+    if (message.type === 'chat') {
+      this.hooks.chat?.(message)
+      return
+    }
+    if (message.type === 'voice_signal') {
+      this.hooks.voiceSignal?.(message)
       return
     }
     if (message.type === 'welcome') {
