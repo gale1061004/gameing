@@ -6,6 +6,9 @@ import type { Library } from './library'
 import { inPlaceClips, type RobotAsset, type RobotLook } from './robot'
 import type { VmAssets } from './tripoguns'
 
+// Registered by sync-assets.mjs; stable in Preview and the published WebDev build.
+const GENERATED_OPERATOR_URL = '/manus-storage/public/game/sha256/e87471163dc4711e7abacebe3f868e220e468855312ba036c5461440567dd3e1.glb'
+
 /**
  * Staged streaming.
  *
@@ -80,7 +83,7 @@ export class StageLoader {
             const g = await A.gltf('assets/v4chars/player.glb')
             this.staged.player = { scene: g.scene, clips: inPlaceClips(g.animations) }
           },
-          async () => { this.staged.generatedOperator = (await A.gltf('assets/models/operator_rift_scout.glb')).scene },
+          async () => { this.staged.generatedOperator = (await A.gltf(GENERATED_OPERATOR_URL)).scene },
           char('breacher'),
           async () => {
             const [additive, smoke, decals] = await Promise.all([
