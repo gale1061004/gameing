@@ -46,6 +46,14 @@ async function boot(): Promise<void> {
     ui.resetHud()
     game.start(mode ?? game.gameMode)
     ui.show('hud')
+    if (mode === 'deathmatch' && multiplayer.room) {
+      try {
+        if (sessionStorage.getItem('ironrift.ai.briefing.v1') !== '1') {
+          sessionStorage.setItem('ironrift.ai.briefing.v1', '1')
+          ui.events.message('AI BRIEFING // 목표: 적을 처치하고 먼저 25킬 달성. WASD 이동 · 마우스 조준/발사 · R 재장전 · TAB 점수판', 'info')
+        }
+      } catch { /* storage can be disabled */ }
+    }
     loop.resetAccumulator()
     input.lockPointer()
   }

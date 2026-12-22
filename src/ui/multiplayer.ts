@@ -124,7 +124,13 @@ export class MultiplayerLobby {
       const mode = room.config.teamMode === 'free_for_all' ? 'FREE FOR ALL' : room.config.teamMode.toUpperCase()
       this.seatsEl.textContent = `${room.connectedSeats}/${room.maxPlayers} OPERATORS · ${room.spectators} SPECTATORS · ${phase} · ${mode} · ${room.config.mapPreset}`
       const controls = this.panel.querySelector<HTMLElement>('.mp-host-controls')!
-      controls.hidden = role !== room.hostSeat || room.phase !== 'waiting'
+      const isHost = role === 'p1' || role === room.hostSeat
+      controls.hidden = !isHost
+      const start = this.panel.querySelector<HTMLButtonElement>('.mp-start')!
+      const configure = this.panel.querySelector<HTMLButtonElement>('.mp-configure')!
+      start.disabled = room.phase !== 'waiting'
+      configure.disabled = room.phase !== 'waiting'
+      start.textContent = room.phase === 'waiting' ? 'START MATCH' : `MATCH ${room.phase.toUpperCase()}`
       this.panel.querySelector<HTMLSelectElement>('.mp-team')!.value = room.config.teamMode
       this.panel.querySelector<HTMLSelectElement>('.mp-map')!.value = room.config.mapPreset
     } else this.roomEl.hidden = true
