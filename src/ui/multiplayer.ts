@@ -61,6 +61,7 @@ export class MultiplayerLobby {
         <div class="mp-actions"><button class="mp-create btn primary">CREATE ROOM</button><button class="mp-spectate btn">SPECTATE</button></div>
         <label class="mp-field"><span>ROOM CODE</span><input class="mp-code" maxlength="8" placeholder="ABC123" autocomplete="off" /></label>
         <button class="mp-join btn">JOIN ROOM</button>
+        <button class="mp-start-now btn primary" disabled>START MATCH · CREATE ROOM FIRST</button>
         <div class="mp-room" hidden><div class="mp-room-code"></div><div class="mp-room-seats"></div><div class="mp-host-controls"><strong class="mp-host-badge">HOST CONTROL</strong><label>GAME MODE <select class="mp-game-mode"><option value="deathmatch">DEATHMATCH</option><option value="team_deathmatch">TEAM DEATHMATCH</option><option value="onslaught">ONSLAUGHT AI</option></select></label><label>TEAM MODE <select class="mp-team"><option value="free_for_all">FREE FOR ALL</option><option value="duo">TEAM DUO</option><option value="squad">TEAM SQUAD</option></select></label><label>AI MAP <select class="mp-map"><option value="kestrel_wide">KESTREL WIDE</option><option value="ai_industrial">AI INDUSTRIAL</option><option value="ai_quarry">AI QUARRY</option></select></label><button class="mp-configure btn">APPLY ROOM SETTINGS</button><button class="mp-start btn primary">START MATCH</button></div><button class="mp-copy btn">COPY INVITE</button></div>
         <div class="mp-status">OFFLINE NETWORK</div>
         <div class="mp-detail">Local server: server/authoritative_server.mjs</div>
@@ -97,6 +98,7 @@ export class MultiplayerLobby {
       else this.setDetail('관전하려면 방 코드를 입력하세요.')
     })
     this.panel.querySelector('.mp-join')!.addEventListener('click', () => this.session.join(sanitizeRoom(this.codeInput.value), sanitizeDisplayName(this.nameInput.value), false, this.profile()))
+    this.panel.querySelector('.mp-start-now')!.addEventListener('click', () => this.session.startRoom())
     this.panel.querySelector('.mp-copy')!.addEventListener('click', () => {
       void this.session.copyInvite().then(ok => this.setDetail(ok ? 'INVITE COPIED TO CLIPBOARD' : 'COPY FAILED · SHARE THE ROOM CODE'))
     })
@@ -125,6 +127,10 @@ export class MultiplayerLobby {
     this.statusEl.textContent = status.toUpperCase().replace('_', ' ')
     this.statusEl.dataset.state = status
     this.detailEl.textContent = detail
+    const lobbyStart = this.panel.querySelector<HTMLButtonElement>('.mp-start-now')!
+    const lobbyHost = role === 'p1' || role === room?.hostSeat
+    lobbyStart.disabled = !room || !lobbyHost || room.phase !== 'waiting'
+    lobbyStart.textContent = !room ? 'START MATCH · CREATE ROOM FIRST' : !lobbyHost ? 'START MATCH · HOST ONLY' : room.phase === 'waiting' ? 'START MATCH · HOST' : `MATCH ${room.phase.toUpperCase()}`
     if (room) {
       this.roomEl.hidden = false
       this.roomEl.querySelector('.mp-room-code')!.textContent = `ROOM CODE  ${room.code}  ·  ${role === room.hostSeat ? 'HOST' : role?.toUpperCase() ?? 'PLAYER'}`
