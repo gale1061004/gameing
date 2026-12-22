@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
 
 const MARKER = 'iron-rift-mp-v1'
-const HOST = process.env.HOST || '127.0.0.1'
+const HOST = process.env.HOST || '0.0.0.0'
 const PORT = Number(process.env.PORT || 8787)
 const MAX_ROOMS = 128
 const MAX_CLIENTS = 256
