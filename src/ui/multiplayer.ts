@@ -1,5 +1,5 @@
 import { MultiplayerSession, type MultiplayerProfile, type MultiplayerStatus } from '../net/session'
-import { CHARACTERS, sanitizeDisplayName, sanitizeRoom, VEHICLE_SKINS, VEHICLE_TYPES, type MapPreset, type Role, type RoomState, type TeamMode } from '../net/protocol'
+import { CHARACTERS, sanitizeDisplayName, sanitizeRoom, VEHICLE_SKINS, VEHICLE_TYPES, type GameMode, type MapPreset, type Role, type RoomState, type TeamMode } from '../net/protocol'
 import { loadVehiclePaint, saveVehiclePaint, type VehiclePaintData } from '../game/vehicle-paint'
 import { AI_CATALOG, loadInventory, purchaseTestItem, type InventoryState } from '../game/inventory'
 
@@ -58,7 +58,7 @@ export class MultiplayerLobby {
         <div class="mp-actions"><button class="mp-create btn primary">CREATE ROOM</button><button class="mp-spectate btn">SPECTATE</button></div>
         <label class="mp-field"><span>ROOM CODE</span><input class="mp-code" maxlength="8" placeholder="ABC123" autocomplete="off" /></label>
         <button class="mp-join btn">JOIN ROOM</button>
-        <div class="mp-room" hidden><div class="mp-room-code"></div><div class="mp-room-seats"></div><div class="mp-host-controls" hidden><label>TEAM MODE <select class="mp-team"><option value="free_for_all">FREE FOR ALL</option><option value="duo">TEAM DUO</option><option value="squad">TEAM SQUAD</option></select></label><label>AI MAP <select class="mp-map"><option value="kestrel_wide">KESTREL WIDE</option><option value="ai_industrial">AI INDUSTRIAL</option><option value="ai_quarry">AI QUARRY</option></select></label><button class="mp-configure btn">APPLY ROOM SETTINGS</button><button class="mp-start btn primary">START MATCH</button></div><button class="mp-copy btn">COPY INVITE</button></div>
+        <div class="mp-room" hidden><div class="mp-room-code"></div><div class="mp-room-seats"></div><div class="mp-host-controls"><strong class="mp-host-badge">HOST CONTROL</strong><label>GAME MODE <select class="mp-game-mode"><option value="deathmatch">DEATHMATCH</option><option value="team_deathmatch">TEAM DEATHMATCH</option><option value="onslaught">ONSLAUGHT AI</option></select></label><label>TEAM MODE <select class="mp-team"><option value="free_for_all">FREE FOR ALL</option><option value="duo">TEAM DUO</option><option value="squad">TEAM SQUAD</option></select></label><label>AI MAP <select class="mp-map"><option value="kestrel_wide">KESTREL WIDE</option><option value="ai_industrial">AI INDUSTRIAL</option><option value="ai_quarry">AI QUARRY</option></select></label><button class="mp-configure btn">APPLY ROOM SETTINGS</button><button class="mp-start btn primary">START MATCH</button></div><button class="mp-copy btn">COPY INVITE</button></div>
         <div class="mp-status">OFFLINE NETWORK</div>
         <div class="mp-detail">Local server: server/authoritative_server.mjs</div>
         <button class="mp-close btn">RETURN TO TITLE</button>
@@ -95,9 +95,10 @@ export class MultiplayerLobby {
     })
     this.panel.querySelector('.mp-start')!.addEventListener('click', () => this.session.startRoom())
     this.panel.querySelector('.mp-configure')!.addEventListener('click', () => {
+      const mode = this.panel.querySelector<HTMLSelectElement>('.mp-game-mode')!.value as GameMode
       const team = this.panel.querySelector<HTMLSelectElement>('.mp-team')!.value as TeamMode
       const map = this.panel.querySelector<HTMLSelectElement>('.mp-map')!.value as MapPreset
-      this.session.configureRoom(team, map)
+      this.session.configureRoom(mode, team, map)
     })
     this.panel.querySelector('.mp-close')!.addEventListener('click', () => this.hide())
   }
@@ -121,16 +122,17 @@ export class MultiplayerLobby {
       this.roomEl.hidden = false
       this.roomEl.querySelector('.mp-room-code')!.textContent = `ROOM CODE  ${room.code}  ·  ${role === room.hostSeat ? 'HOST' : role?.toUpperCase() ?? 'PLAYER'}`
       const phase = room.phase === 'waiting' ? 'WAITING ROOM' : room.phase.toUpperCase()
-      const mode = room.config.teamMode === 'free_for_all' ? 'FREE FOR ALL' : room.config.teamMode.toUpperCase()
-      this.seatsEl.textContent = `${room.connectedSeats}/${room.maxPlayers} OPERATORS · ${room.spectators} SPECTATORS · ${phase} · ${mode} · ${room.config.mapPreset}`
+      const team = room.config.teamMode === 'free_for_all' ? 'FREE FOR ALL' : room.config.teamMode.toUpperCase()
+      this.seatsEl.textContent = `${room.connectedSeats}/${room.maxPlayers} OPERATORS · ${room.spectators} SPECTATORS · ${phase} · ${room.config.gameMode.toUpperCase()} · ${team} · ${room.config.mapPreset}`
       const controls = this.panel.querySelector<HTMLElement>('.mp-host-controls')!
       const isHost = role === 'p1' || role === room.hostSeat
-      controls.hidden = !isHost
+      controls.dataset.host = isHost ? 'true' : 'false'
       const start = this.panel.querySelector<HTMLButtonElement>('.mp-start')!
       const configure = this.panel.querySelector<HTMLButtonElement>('.mp-configure')!
-      start.disabled = room.phase !== 'waiting'
-      configure.disabled = room.phase !== 'waiting'
-      start.textContent = room.phase === 'waiting' ? 'START MATCH' : `MATCH ${room.phase.toUpperCase()}`
+      start.disabled = !isHost || room.phase !== 'waiting'
+      configure.disabled = !isHost || room.phase !== 'waiting'
+      start.textContent = !isHost ? 'HOST ONLY' : room.phase === 'waiting' ? 'START MATCH' : `MATCH ${room.phase.toUpperCase()}`
+      this.panel.querySelector<HTMLSelectElement>('.mp-game-mode')!.value = room.config.gameMode
       this.panel.querySelector<HTMLSelectElement>('.mp-team')!.value = room.config.teamMode
       this.panel.querySelector<HTMLSelectElement>('.mp-map')!.value = room.config.mapPreset
     } else this.roomEl.hidden = true

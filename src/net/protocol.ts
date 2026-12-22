@@ -9,7 +9,8 @@ export type Role = Seat | 'spectator'
 export type Phase = 'waiting' | 'countdown' | 'live' | 'ended'
 export type TeamMode = 'free_for_all' | 'duo' | 'squad'
 export type MapPreset = 'kestrel_wide' | 'ai_industrial' | 'ai_quarry'
-export type RoomConfig = { teamMode: TeamMode; mapPreset: MapPreset; seed: number }
+export type GameMode = 'deathmatch' | 'team_deathmatch' | 'onslaught'
+export type RoomConfig = { gameMode: GameMode; teamMode: TeamMode; mapPreset: MapPreset; seed: number }
 export const CHARACTERS = ['operator', 'breacher', 'sentinel', 'rift_scout'] as const
 export type CharacterId = (typeof CHARACTERS)[number]
 export const VEHICLE_TYPES = ['ranger', 'buggy', 'hauler'] as const
@@ -82,7 +83,7 @@ export type ChatSendMessage = { type: 'chat'; marker: string; room: string; text
 export type VoiceSignalKind = 'offer' | 'answer' | 'candidate'
 export type VoiceSignalMessage = { type: 'voice_signal'; marker: string; room: string; to: Seat; kind: VoiceSignalKind; data: string }
 export type StartRoomMessage = { type: 'start_room'; marker: string; room: string }
-export type ConfigureRoomMessage = { type: 'configure_room'; marker: string; room: string; teamMode: TeamMode; mapPreset: MapPreset; seed: number }
+export type ConfigureRoomMessage = { type: 'configure_room'; marker: string; room: string; gameMode: GameMode; teamMode: TeamMode; mapPreset: MapPreset; seed: number }
 export type ClientMessage = HelloMessage | PoseMessage | PingMessage | LeaveMessage | ChatSendMessage | VoiceSignalMessage | StartRoomMessage | ConfigureRoomMessage
 
 export type WelcomeMessage = {
@@ -160,6 +161,7 @@ export function parseClientMessage(text: string): ClientMessage | null {
     : null
   if (value.type === 'start_room') return typeof value.room === 'string' && validRoom(value.room) ? value as StartRoomMessage : null
   if (value.type === 'configure_room') return typeof value.room === 'string' && validRoom(value.room)
+    && ['deathmatch', 'team_deathmatch', 'onslaught'].includes(String(value.gameMode))
     && ['free_for_all', 'duo', 'squad'].includes(String(value.teamMode))
     && ['kestrel_wide', 'ai_industrial', 'ai_quarry'].includes(String(value.mapPreset))
     && isSafeInt(value.seed) ? value as ConfigureRoomMessage : null
@@ -209,6 +211,6 @@ function validRoomState(value: unknown, roomCode: string, lastRevision: number):
   if (!isSafeInt(value.connectedSeats) || value.connectedSeats > value.maxPlayers || !isSafeInt(value.spectators) || value.spectators > 8) return false
   if (!['waiting', 'countdown', 'live', 'ended'].includes(String(value.phase))) return false
   if (!isSafeInt(value.revision) || value.revision < lastRevision || !isSafeInt(value.matchTimerMs) || !isSeat(value.hostSeat)) return false
-  if (!isRecord(value.config) || !['free_for_all', 'duo', 'squad'].includes(String(value.config.teamMode)) || !['kestrel_wide', 'ai_industrial', 'ai_quarry'].includes(String(value.config.mapPreset)) || !isSafeInt(value.config.seed)) return false
+  if (!isRecord(value.config) || !['deathmatch', 'team_deathmatch', 'onslaught'].includes(String(value.config.gameMode)) || !['free_for_all', 'duo', 'squad'].includes(String(value.config.teamMode)) || !['kestrel_wide', 'ai_industrial', 'ai_quarry'].includes(String(value.config.mapPreset)) || !isSafeInt(value.config.seed)) return false
   return Array.isArray(value.players) && value.players.length <= value.maxPlayers && value.players.every(validPlayer)
 }

@@ -35,6 +35,7 @@ const VEHICLE_TYPES = new Set(['ranger', 'buggy', 'hauler'])
 const VEHICLE_SKINS = new Set(['ember', 'ice', 'hazard'])
 const TEAM_MODES = new Set(['free_for_all', 'duo', 'squad'])
 const MAP_PRESETS = new Set(['kestrel_wide', 'ai_industrial', 'ai_quarry'])
+const GAME_MODES = new Set(['deathmatch', 'team_deathmatch', 'onslaught'])
 const pick = (value, allowed, fallback) => allowed.has(value) ? value : fallback
 const token = () => randomBytes(24).toString('base64url')
 const roomCode = () => {
@@ -62,7 +63,7 @@ class Room {
     this.phase = 'waiting'
     this.phaseEndsAt = 0
     this.matchEndsAt = 0
-    this.config = { teamMode: 'free_for_all', mapPreset: 'kestrel_wide', seed: Math.floor(Math.random() * 0x7fffffff) }
+    this.config = { gameMode: 'deathmatch', teamMode: 'free_for_all', mapPreset: 'kestrel_wide', seed: Math.floor(Math.random() * 0x7fffffff) }
     this.seats = Array.from({ length: MAX_PLAYERS }, emptySeat)
     this.spectators = new Set()
   }
@@ -202,8 +203,8 @@ class Room {
 
   configure(ws, message) {
     if (ws.role !== 'p1' || message.room !== this.code || this.phase !== 'waiting') return
-    if (!TEAM_MODES.has(message.teamMode) || !MAP_PRESETS.has(message.mapPreset) || !safeInt(message.seed)) return
-    this.config = { teamMode: message.teamMode, mapPreset: message.mapPreset, seed: message.seed }
+    if (!GAME_MODES.has(message.gameMode) || !TEAM_MODES.has(message.teamMode) || !MAP_PRESETS.has(message.mapPreset) || !safeInt(message.seed)) return
+    this.config = { gameMode: message.gameMode, teamMode: message.teamMode, mapPreset: message.mapPreset, seed: message.seed }
     this.lastActivity = Date.now()
     this.broadcastRoom()
   }

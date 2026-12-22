@@ -481,9 +481,12 @@ body[data-screen='pause'] .screen-hud, body[data-screen='settings'] .screen-hud,
 .mp-room-code { color: #e8fbff; font: 700 clamp(25px, 5vw, 38px) var(--display); letter-spacing: 0.18em; user-select: all; text-shadow: 0 0 18px rgba(99, 219, 255, 0.45); }
 .mp-room-seats { margin: 5px 0 10px; color: #8fc9d8; font: 600 11px var(--display); letter-spacing: 0.12em; }
 .mp-host-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 10px 0; }
+.mp-host-badge { flex-basis: 100%; color: #ffc46a; font: 700 11px var(--display); letter-spacing: .16em; }
+.mp-host-controls[data-host='false'] { opacity: .7; }
 .mp-host-controls label { display: grid; gap: 4px; color: #9acfe0; font: 700 10px var(--display); letter-spacing: 0.1em; }
 .mp-host-controls select { min-width: 125px; padding: 8px; border: 1px solid rgba(105, 207, 240, 0.28); background: rgba(0, 0, 0, 0.5); color: #f4fdff; font: 700 11px var(--display); }
 .mp-host-controls .btn { min-width: 0; padding: 9px 10px; font-size: 10px; letter-spacing: .08em; }
+.mp-host-controls .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 .mp-copy { width: 100%; }
 .mp-status { margin-top: 16px; color: #64dfff; font: 700 12px var(--display); letter-spacing: 0.2em; }
 .mp-status[data-state='unavailable'] { color: #ff947e; }
