@@ -3,7 +3,7 @@ services:
     name: iron-rift-authoritative
     runtime: node
     rootDir: server
-    buildCommand: pnpm install --frozen-lockfile
+    buildCommand: npm install --omit=dev
     startCommand: node authoritative_server.mjs
     healthCheckPath: /healthz
     autoDeploy: true
