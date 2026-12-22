@@ -1,5 +1,6 @@
 import { MultiplayerSession, type MultiplayerProfile, type MultiplayerStatus } from '../net/session'
 import { CHARACTERS, sanitizeDisplayName, sanitizeRoom, VEHICLE_SKINS, VEHICLE_TYPES, type Role, type RoomState } from '../net/protocol'
+import { loadVehiclePaint, saveVehiclePaint, type VehiclePaintData } from '../game/vehicle-paint'
 
 const PROFILE_KEY = 'ironrift.multiplayer.profile'
 const DEFAULT_PROFILE: MultiplayerProfile = { character: 'operator', vehicleType: 'ranger', vehicleSkin: 'ember' }
@@ -16,6 +17,11 @@ export class MultiplayerLobby {
   private readonly characterInput: HTMLSelectElement
   private readonly vehicleInput: HTMLSelectElement
   private readonly skinInput: HTMLSelectElement
+  private readonly paintCanvas: HTMLCanvasElement
+  private readonly paintColor: HTMLInputElement
+  private readonly paintSize: HTMLInputElement
+  private paintData: VehiclePaintData
+  private paintPointer = -1
   private visible = false
 
   constructor(session: MultiplayerSession) {
@@ -41,6 +47,11 @@ export class MultiplayerLobby {
           <label class="mp-field"><span>VEHICLE</span><select class="mp-vehicle"><option value="ranger">RANGER</option><option value="buggy">BUGGY</option><option value="hauler">HAULER</option></select></label>
           <label class="mp-field"><span>SKIN</span><select class="mp-skin"><option value="ember">EMBER</option><option value="ice">ICE</option><option value="hazard">HAZARD</option></select></label>
         </div>
+        <div class="mp-paint">
+          <div class="mp-paint-head"><span>VEHICLE PAINT // SIDE PANEL DECAL</span><small>LOCAL · MAX 120 STROKES</small></div>
+          <canvas class="mp-paint-canvas" width="384" height="192"></canvas>
+          <div class="mp-paint-tools"><label>COLOR <input class="mp-paint-color" type="color" value="#ff9a2e" /></label><label>BRUSH <input class="mp-paint-size" type="range" min="4" max="44" value="16" /></label><button class="mp-paint-clear btn" type="button">CLEAR</button><button class="mp-paint-save btn" type="button">APPLY PAINT</button></div>
+        </div>
         <div class="mp-actions"><button class="mp-create btn primary">CREATE ROOM</button><button class="mp-spectate btn">SPECTATE</button></div>
         <label class="mp-field"><span>ROOM CODE</span><input class="mp-code" maxlength="8" placeholder="ABC123" autocomplete="off" /></label>
         <button class="mp-join btn">JOIN ROOM</button>
@@ -59,6 +70,12 @@ export class MultiplayerLobby {
     this.characterInput = this.panel.querySelector<HTMLSelectElement>('.mp-character')!
     this.vehicleInput = this.panel.querySelector<HTMLSelectElement>('.mp-vehicle')!
     this.skinInput = this.panel.querySelector<HTMLSelectElement>('.mp-skin')!
+    this.paintCanvas = this.panel.querySelector<HTMLCanvasElement>('.mp-paint-canvas')!
+    this.paintColor = this.panel.querySelector<HTMLInputElement>('.mp-paint-color')!
+    this.paintSize = this.panel.querySelector<HTMLInputElement>('.mp-paint-size')!
+    this.paintData = loadVehiclePaint()
+    this.bindPaintEditor()
+    this.renderPaintPreview()
     this.restoreProfile()
 
     this.panel.querySelector('.mp-create')!.addEventListener('click', () => this.session.create(sanitizeDisplayName(this.nameInput.value), this.profile()))
@@ -125,4 +142,62 @@ export class MultiplayerLobby {
   }
 
   private setDetail(text: string): void { this.detailEl.textContent = text }
+
+  private bindPaintEditor(): void {
+    const point = (event: PointerEvent): { x: number; y: number } => {
+      const rect = this.paintCanvas.getBoundingClientRect()
+      return {
+        x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+        y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
+      }
+    }
+    this.paintCanvas.addEventListener('pointerdown', event => {
+      this.paintPointer = event.pointerId
+      this.paintCanvas.setPointerCapture(event.pointerId)
+      const p = point(event)
+      this.paintData.strokes.push({ x: p.x, y: p.y, color: this.paintColor.value, size: Number(this.paintSize.value) })
+      this.paintData.strokes = this.paintData.strokes.slice(-120)
+      this.renderPaintPreview()
+    })
+    this.paintCanvas.addEventListener('pointermove', event => {
+      if (event.pointerId !== this.paintPointer) return
+      const p = point(event)
+      this.paintData.strokes.push({ x: p.x, y: p.y, color: this.paintColor.value, size: Number(this.paintSize.value) })
+      this.paintData.strokes = this.paintData.strokes.slice(-120)
+      this.renderPaintPreview()
+    })
+    const release = (event: PointerEvent) => { if (event.pointerId === this.paintPointer) this.paintPointer = -1 }
+    this.paintCanvas.addEventListener('pointerup', release)
+    this.paintCanvas.addEventListener('pointercancel', release)
+    this.panel.querySelector('.mp-paint-clear')!.addEventListener('click', () => {
+      this.paintData = { strokes: [] }
+      this.renderPaintPreview()
+      this.applyPaint('VEHICLE PAINT CLEARED')
+    })
+    this.panel.querySelector('.mp-paint-save')!.addEventListener('click', () => this.applyPaint('VEHICLE PAINT APPLIED TO LOCAL VEHICLE'))
+  }
+
+  private renderPaintPreview(): void {
+    const ctx = this.paintCanvas.getContext('2d')
+    if (!ctx) return
+    ctx.clearRect(0, 0, this.paintCanvas.width, this.paintCanvas.height)
+    ctx.fillStyle = 'rgba(6, 12, 16, 0.96)'
+    ctx.fillRect(0, 0, this.paintCanvas.width, this.paintCanvas.height)
+    ctx.strokeStyle = 'rgba(140, 222, 244, 0.18)'
+    ctx.setLineDash([8, 8])
+    ctx.strokeRect(8, 8, this.paintCanvas.width - 16, this.paintCanvas.height - 16)
+    ctx.setLineDash([])
+    for (const stroke of this.paintData.strokes) {
+      ctx.fillStyle = stroke.color
+      ctx.beginPath()
+      ctx.arc(stroke.x * this.paintCanvas.width, stroke.y * this.paintCanvas.height, stroke.size * 0.5, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  private applyPaint(detail: string): void {
+    this.paintData = saveVehiclePaint(this.paintData)
+    window.dispatchEvent(new CustomEvent('ironrift:vehicle-paint', { detail: this.paintData }))
+    this.setDetail(detail)
+  }
 }

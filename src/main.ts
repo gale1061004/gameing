@@ -5,6 +5,7 @@ import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { SAVE_KEY, SaveStore, type SaveData } from './engine/save'
 import type { Game, GameMode } from './game/game'
+import type { VehiclePaintData } from './game/vehicle-paint'
 import { MultiplayerSession } from './net/session'
 import type { Role, RoomState } from './net/protocol'
 import { Ui } from './ui/ui'
@@ -168,6 +169,10 @@ async function boot(): Promise<void> {
   applySettings(save.data)
   game.syncRemotePlayers(latestRoom, latestRole)
   const g = game
+  window.addEventListener('ironrift:vehicle-paint', event => {
+    const detail = (event as CustomEvent<VehiclePaintData>).detail
+    if (detail && Array.isArray(detail.strokes)) g.vehicle.setPaint(detail)
+  })
   if (import.meta.env.DEV) {
     const [{ registerGameTuning }, { tuning }] = await Promise.all([import('../scripts/manus-tuning/adapter.js'), import('./game/tuning')])
     await registerGameTuning(tuning)

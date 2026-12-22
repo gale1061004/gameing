@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { loadVehiclePaint, type VehiclePaintData } from './vehicle-paint'
 
 export type GroundAt = (x: number, z: number, fromY: number) => number
 
@@ -15,6 +16,9 @@ export class Vehicle {
   speed = 0
   occupied = false
   private readonly model: THREE.Object3D
+  private readonly paintCanvas: HTMLCanvasElement
+  private readonly paintTexture: THREE.CanvasTexture
+  private readonly paintDecals = new THREE.Group()
   private readonly beacon: THREE.Mesh
   private readonly headlights: THREE.PointLight[] = []
   private readonly wheels: THREE.Object3D[] = []
@@ -34,6 +38,32 @@ export class Vehicle {
       if (/wheel|tire|tyre/i.test(obj.name)) this.wheels.push(obj)
     })
     this.root.add(this.model)
+
+    this.paintCanvas = document.createElement('canvas')
+    this.paintCanvas.width = 512
+    this.paintCanvas.height = 256
+    this.paintTexture = new THREE.CanvasTexture(this.paintCanvas)
+    this.paintTexture.colorSpace = THREE.SRGBColorSpace
+    this.paintTexture.anisotropy = 4
+    const scaledSize = size.multiplyScalar(scale)
+    const panelWidth = Math.max(1.2, Math.min(2.6, scaledSize.z * 0.5))
+    const panelHeight = Math.max(0.52, Math.min(0.92, scaledSize.y * 0.32))
+    const panelX = Math.max(0.86, scaledSize.x * 0.5 + 0.025)
+    const panelY = Math.max(0.72, Math.min(1.35, scaledSize.y * 0.57))
+    for (const x of [-panelX, panelX]) {
+      const material = new THREE.MeshBasicMaterial({ map: this.paintTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(panelWidth, panelHeight), material)
+      panel.position.set(x, panelY, 0)
+      panel.rotation.y = x < 0 ? -Math.PI / 2 : Math.PI / 2
+      this.paintDecals.add(panel)
+    }
+    const roofMaterial = new THREE.MeshBasicMaterial({ map: this.paintTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })
+    const roof = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(1, scaledSize.x * 0.72), Math.max(0.9, scaledSize.z * 0.36)), roofMaterial)
+    roof.position.y = Math.max(1.35, scaledSize.y + 0.03)
+    roof.rotation.x = -Math.PI / 2
+    this.paintDecals.add(roof)
+    this.root.add(this.paintDecals)
+    this.setPaint(loadVehiclePaint())
 
     const trim = new THREE.MeshStandardMaterial({ color: '#d68b2a', metalness: 0.7, roughness: 0.34, emissive: '#3a1704', emissiveIntensity: 0.25 })
     const bar = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.08, 0.08), trim)
@@ -106,5 +136,18 @@ export class Vehicle {
   cameraPosition(out: THREE.Vector3): THREE.Vector3 {
     this.forward.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw))
     return out.copy(this.position).addScaledVector(this.forward, 1.35).setY(this.position.y + 2.05)
+  }
+
+  setPaint(data: VehiclePaintData): void {
+    const ctx = this.paintCanvas.getContext('2d')
+    if (!ctx) return
+    ctx.clearRect(0, 0, this.paintCanvas.width, this.paintCanvas.height)
+    for (const stroke of data.strokes) {
+      ctx.fillStyle = stroke.color
+      ctx.beginPath()
+      ctx.arc(stroke.x * this.paintCanvas.width, stroke.y * this.paintCanvas.height, stroke.size * 0.5, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    this.paintTexture.needsUpdate = true
   }
 }
