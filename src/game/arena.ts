@@ -6,7 +6,8 @@ import { applyGrime, noiseTexture, pbr, worldBox, type Library, type ModelId } f
 import { BLOCKED, NavGrid } from './nav'
 
 /**
- * V5 "Kestrel Terminal": an 80 × 80 m container yard on a wet evening, ringed by three-high walls
+ * V6 "Kestrel Terminal": a 240 × 240 m competitive terminal district on a wet evening, with an
+ * 80 × 80 m central container yard ringed by four outer compounds and three-high boundary walls.
  * of weathered ISO containers, with a rubber-tyred gantry (RTG) crane straddling the central deck,
  * reach stackers as heavy cover, and an open north quay (fence, apron, ship-to-shore cranes, a
  * container ship) as the skyline. Static meshes are merged per material, every solid has a matching
@@ -24,7 +25,7 @@ export type ColliderTag =
   | { kind: 'player' }
   | { kind: 'prop'; index: number }
 
-export const HALF = 40
+export const HALF = 120
 
 export type PropSpot = { pos: THREE.Vector3; model: 'barrel' | 'propane'; rot: number }
 export type PickupSpot = { pos: THREE.Vector3; kind: 'health' | 'armor' | 'ammo' | 'rocket' }
@@ -100,6 +101,7 @@ export class Arena {
     this.buildPerimeter()
     this.buildPlatform()
     this.buildCover()
+    this.buildOuterPOIs()
     this.buildQuay()
     this.flush()
     this.placeModels()
@@ -306,6 +308,7 @@ export class Arena {
   private buildPerimeter(): void {
     const off = HALF + CONT_W / 2
     const L = CONT_L[40]
+    const count = Math.ceil((HALF * 2) / L)
     const wall = (along: 'x' | 'z', fixed: number, start: number, n: number, doorsOut: number) => {
       for (let i = 0; i < n; i += 1) {
         const t = start + L / 2 + i * L
@@ -320,12 +323,13 @@ export class Arena {
       }
       void doorsOut
     }
-    wall('x', -off, -L * 3.5, 7, 0)
-    wall('z', -off, -HALF, 7, 0)
-    wall('z', off, -HALF, 7, 0)
+    wall('x', -off, -HALF, count, 0)
+    wall('z', -off, -HALF, count, 0)
+    wall('z', off, -HALF, count, 0)
     // One solid collider per wall (players cannot climb 7.8 m; stops rockets cleanly).
-    this.collider(0, 4.5, -off, L * 7 + CONT_W * 2, 9, CONT_W, 0, 'metal')
-    for (const s of [-1, 1]) this.collider(s * off, 4.5, -HALF + (L * 7) / 2, CONT_W, 9, L * 7, 0, 'metal')
+    const span = L * count
+    this.collider(-HALF + span / 2, 4.5, -off, span + CONT_W * 2, 9, CONT_W, 0, 'metal')
+    for (const s of [-1, 1]) this.collider(s * off, 4.5, -HALF + span / 2, CONT_W, 9, span, 0, 'metal')
   }
 
   // ─── central deck (kept from the Foundry: proven sightlines) ───────────
@@ -454,6 +458,36 @@ export class Arena {
       this.group.add(light)
       this.lamps.push(light)
     }
+  }
+
+  /** Four outer compounds turn the expanded floor into a readable competitive district. */
+  private buildOuterPOIs(): void {
+    const compound = (x: number, z: number, rot: number, color: number): void => {
+      const q = new THREE.Quaternion().setFromAxisAngle(UP, rot)
+      const local = (lx: number, lz: number) => {
+        const p = new THREE.Vector3(lx, 0, lz).applyQuaternion(q)
+        return [x + p.x, z + p.z] as const
+      }
+      // Low warehouse shell and two staggered container lanes create a cover-rich POI without loading new assets.
+      const [sx, sz] = local(0, 10)
+      this.box('house', sx, 2.2, sz, 25, 4.4, 0.8, { surface: 'concrete' })
+      const [bx, bz] = local(0, -10)
+      this.box('wall', bx, 1.1, bz, 25, 2.2, 0.7, { surface: 'concrete' })
+      for (const lx of [-8, 0, 8]) {
+        const [cx, cz] = local(lx, 3.1)
+        this.container(cx, 0, cz, rot, 20, color + lx + 8)
+        const [dx, dz] = local(lx, -3.1)
+        this.container(dx, 0, dz, rot + Math.PI, 20, color + lx + 16)
+      }
+      const [cx, cz] = local(0, 0)
+      this.box('plate', cx, 0.03, cz, 27, 0.06, 27, { collide: false, tile: 3 })
+      this.box('hazard', cx, 0.065, cz, 0.35, 0.02, 27, { collide: false, tile: 1 })
+      this.box('hazard', cx, 0.07, cz, 27, 0.02, 0.35, { collide: false, tile: 1 })
+    }
+    compound(-78, -72, 0.08, 17) // Drydock
+    compound(78, -72, -0.12, 31) // Fuel Farm
+    compound(-78, 72, -0.08, 45) // Relay Station
+    compound(78, 72, 0.14, 59) // Quarry Camp
   }
 
   // ─── north quay: fence, apron, rails, quay wall, water, ship ───────────
@@ -791,7 +825,8 @@ export class Arena {
 
   // ─── navigation ────────────────────────────────────────────────────────
   private bakeNav(): NavGrid {
-    const nav = new NavGrid(80, 80, 1, -HALF, -HALF)
+    // Two-metre cells keep the 240m district affordable while preserving cover-aware paths.
+    const nav = new NavGrid(HALF, HALF, 2, -HALF, -HALF)
     const world = this.physics.world
     const ray = new RAPIER.Ray({ x: 0, y: 4.5, z: 0 }, { x: 0, y: -1, z: 0 })
     const sample = (x: number, z: number): { h: number; ny: number } => {
@@ -803,8 +838,8 @@ export class Arena {
     const r = 0.5
     for (let cz = 0; cz < nav.rows; cz += 1) {
       for (let cx = 0; cx < nav.cols; cx += 1) {
-        const x = -HALF + cx + 0.5
-        const z = -HALF + cz + 0.5
+        const x = -HALF + cx * nav.cell + nav.cell / 2
+        const z = -HALF + cz * nav.cell + nav.cell / 2
         const c = sample(x, z)
         let ok = c.h !== BLOCKED && c.h < 3 && c.ny > 0.8 && Math.abs(x) < HALF - 1 && Math.abs(z) < HALF - 1
         if (ok) {
@@ -827,6 +862,7 @@ export class Arena {
     const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
     const spawnXZ: [number, number][] = [
       [-36, -16], [36, 16], [-18, -36], [18, 36], [-36, 8], [36, -8], [10, -36], [-10, 36], [-22, 27], [22, -27], [-30, -33], [30, 33],
+      [-78, -58], [78, -58], [-58, -78], [58, -78], [-78, 58], [78, 58], [-58, 78], [58, 78], [-104, 0], [104, 0], [0, -104], [0, 104],
     ]
     for (const [x, z] of spawnXZ) {
       const i = this.nav.nearest(x, z, 6)
@@ -838,12 +874,16 @@ export class Arena {
       [-31, -13, 'barrel'], [-31.8, -13.8, 'propane'], [31, 13, 'barrel'], [31.8, 13.8, 'propane'],
       [16, -31.5, 'barrel'], [-16, 31.5, 'barrel'], [-3, -15.6, 'propane'], [3, 15.6, 'propane'],
       [-24.2, -32, 'barrel'], [24.2, 32, 'barrel'], [5.5, -8.4, 'barrel'], [-5.5, 8.4, 'barrel'],
+      [-87, -72, 'barrel'], [-69, -72, 'propane'], [87, -72, 'barrel'], [69, -72, 'propane'],
+      [-87, 72, 'barrel'], [-69, 72, 'propane'], [87, 72, 'barrel'], [69, 72, 'propane'],
     ]
     for (const [x, z, model] of barrels) this.props.push({ pos: v(x, 0, z), model, rot: Math.random() * Math.PI * 2 })
     const pick: [number, number, number, PickupSpot['kind']][] = [
       [-31, 0, -1, 'health'], [31, 0, 1, 'health'], [0, 0, -36, 'health'], [0, 0, 36, 'health'],
       [-30, 0, -31, 'armor'], [30, 0, 31, 'armor'],
       [-20, 0, 8, 'ammo'], [20, 0, -8, 'ammo'], [-9, 0, 26, 'ammo'], [9, 0, -26, 'ammo'],
+      [-78, 0, 0, 'health'], [78, 0, 0, 'health'], [0, 0, -78, 'armor'], [0, 0, 78, 'armor'],
+      [-78, 0, -78, 'ammo'], [78, 0, -78, 'ammo'], [-78, 0, 78, 'ammo'], [78, 0, 78, 'ammo'],
       [0, 1.6, 0, 'rocket'],
     ]
     for (const [x, y, z, kind] of pick) this.pickups.push({ pos: v(x, y, z), kind })
@@ -874,7 +914,7 @@ function blackTexture(): THREE.DataTexture {
 }
 
 /**
- * Yard paint/joint mask over the 80 × 80 m slab, 25.6 px/m. Channels: R yellow paint, G white
+ * Yard paint/joint mask over the 240 × 240 m district, 25.6 px/m. Channels: R yellow paint, G white
  * paint, B slab joints/cracks/oil. flipY off so canvas (px, py) = ((x + 40) * 25.6, (z + 40) * 25.6).
  */
 function yardMarksTexture(): THREE.CanvasTexture {

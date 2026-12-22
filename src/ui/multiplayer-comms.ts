@@ -1,7 +1,7 @@
 import type { ChatEvent, Role, RoomState, Seat, VoiceSignalEvent, VoiceSignalKind } from '../net/protocol'
 import { MultiplayerSession } from '../net/session'
 
-const WORLD_LIMIT = 250
+const WORLD_LIMIT = 120
 
 type Peer = { pc: RTCPeerConnection; audio?: HTMLAudioElement }
 
