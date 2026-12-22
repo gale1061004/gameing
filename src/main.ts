@@ -198,6 +198,7 @@ async function boot(): Promise<void> {
       }
       g.render(alpha, frameSeconds)
       ui.tick(frameSeconds)
+      comms?.setVisible(g.mode === 'playing' || g.mode === 'countdown')
       if (g.mode === 'playing' || g.mode === 'countdown' || g.mode === 'ended' || g.mode === 'paused') {
         const pxPerRad = window.innerHeight / 2 / Math.tan((g.camera.fov * Math.PI) / 360)
         ui.updateHud(g.hud(), g.standings(), input.held('scoreboard'), pxPerRad, frameSeconds)

@@ -22,6 +22,7 @@ export class MultiplayerComms {
     this.session = session
     this.root = document.createElement('div')
     this.root.className = 'mp-comms'
+    this.root.hidden = true
     this.root.innerHTML = `
       <div class="mp-comms-toolbar">
         <button class="mp-comms-button mp-map-button" type="button">MAP</button>
@@ -51,6 +52,15 @@ export class MultiplayerComms {
       this.drawMap()
     })
     this.installStyle()
+  }
+
+  setVisible(visible: boolean): void {
+    this.root.hidden = !visible
+    if (!visible && this.voice.active) {
+      this.voice.stop()
+      this.voiceButton.textContent = 'VOICE OFF'
+      this.voiceButton.classList.remove('active')
+    }
   }
 
   setRoom(room: RoomState | null, role: Role | null): void {
