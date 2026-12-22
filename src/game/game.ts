@@ -427,8 +427,8 @@ export class Game implements CombatWorld {
       incoming.add(player.id)
       let remote = this.remotes.get(player.id)
       if (!remote) {
-        const asset = this.staged.chars[player.character] ?? this.staged.player
-        remote = new RemoteAvatar(this.scene, asset, this.staged.vm, this.vehicle.root, player)
+        const asset = player.character === 'rift_scout' ? this.staged.player : this.staged.chars[player.character] ?? this.staged.player
+        remote = new RemoteAvatar(this.scene, asset, this.staged.vm, this.vehicle.root, player, this.staged.generatedOperator)
         this.remotes.set(player.id, remote)
       }
       remote.applyPose(player)

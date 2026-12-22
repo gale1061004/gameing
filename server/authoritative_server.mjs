@@ -30,7 +30,7 @@ const cleanRoom = value => {
   return validRoom(code) ? code : ''
 }
 const cleanName = value => String(value || '').replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 18) || 'RIFT RUNNER'
-const CHARACTER_IDS = new Set(['operator', 'breacher', 'sentinel'])
+const CHARACTER_IDS = new Set(['operator', 'breacher', 'sentinel', 'rift_scout'])
 const VEHICLE_TYPES = new Set(['ranger', 'buggy', 'hauler'])
 const VEHICLE_SKINS = new Set(['ember', 'ice', 'hazard'])
 const pick = (value, allowed, fallback) => allowed.has(value) ? value : fallback

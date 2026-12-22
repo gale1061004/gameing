@@ -37,7 +37,7 @@ export class MultiplayerLobby {
         <p class="mp-copy">대기실에서 닉네임과 전투 loadout을 고른 뒤 방을 만들거나 초대 코드로 참가하세요.</p>
         <label class="mp-field"><span>CALLSIGN</span><input class="mp-name" maxlength="18" value="RIFT RUNNER" autocomplete="nickname" /></label>
         <div class="mp-loadout">
-          <label class="mp-field"><span>OPERATOR</span><select class="mp-character"><option value="operator">OPERATOR</option><option value="breacher">BREACHER</option><option value="sentinel">SENTINEL</option></select></label>
+          <label class="mp-field"><span>OPERATOR</span><select class="mp-character"><option value="operator">OPERATOR</option><option value="breacher">BREACHER</option><option value="sentinel">SENTINEL</option><option value="rift_scout">RIFT SCOUT · AI MODEL</option></select></label>
           <label class="mp-field"><span>VEHICLE</span><select class="mp-vehicle"><option value="ranger">RANGER</option><option value="buggy">BUGGY</option><option value="hauler">HAULER</option></select></label>
           <label class="mp-field"><span>SKIN</span><select class="mp-skin"><option value="ember">EMBER</option><option value="ice">ICE</option><option value="hazard">HAZARD</option></select></label>
         </div>

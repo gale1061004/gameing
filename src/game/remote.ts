@@ -12,7 +12,7 @@ export type RemotePose = {
   vx: number
   vz: number
   vehicle?: boolean
-  character?: 'operator' | 'breacher' | 'sentinel'
+  character?: 'operator' | 'breacher' | 'sentinel' | 'rift_scout'
   vehicleType?: 'ranger' | 'buggy' | 'hauler'
   vehicleSkin?: 'ember' | 'ice' | 'hazard'
 }
@@ -23,6 +23,7 @@ export class RemoteAvatar {
   readonly body: ReturnType<typeof buildRobot>
   private readonly animator: RobotAnimator
   private readonly vehicleRoot: THREE.Group
+  private readonly generatedRoot?: THREE.Object3D
   private readonly position = new THREE.Vector3()
   private readonly target = new THREE.Vector3()
   private readonly velocity = new THREE.Vector3()
@@ -30,16 +31,30 @@ export class RemoteAvatar {
   private yaw = 0
   private initialized = false
   private driving = false
+  private currentCharacter: RemotePose['character'] = 'operator'
   private stale = 0
   private styledSkin = ''
   private styledType = ''
 
-  constructor(scene: THREE.Scene, asset: RobotAsset, vm: VmAssets, vehicleSource: THREE.Group, pose: RemotePose) {
+  constructor(scene: THREE.Scene, asset: RobotAsset, vm: VmAssets, vehicleSource: THREE.Group, pose: RemotePose, generatedSource?: THREE.Object3D) {
     this.id = pose.id
     this.body = buildRobot(asset, 'operator', '#42d9ff', 'rifle', vm)
     this.animator = new RobotAnimator(this.body)
     this.body.root.visible = true
     scene.add(this.body.root)
+    if (generatedSource) {
+      const generated = generatedSource.clone(true)
+      const bounds = new THREE.Box3().setFromObject(generated)
+      const size = bounds.getSize(new THREE.Vector3())
+      const center = bounds.getCenter(new THREE.Vector3())
+      const scale = size.y > 0 ? 1.8 / size.y : 1
+      generated.scale.setScalar(scale)
+      generated.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale)
+      generated.visible = false
+      generated.traverse(object => { object.castShadow = true; object.receiveShadow = true })
+      this.generatedRoot = generated
+      scene.add(generated)
+    }
 
     this.vehicleRoot = vehicleSource.clone(true)
     this.vehicleRoot.visible = false
@@ -56,6 +71,7 @@ export class RemoteAvatar {
     this.targetYaw = pose.yaw
     this.velocity.set(pose.vx, 0, pose.vz)
     this.driving = pose.vehicle === true
+    this.currentCharacter = pose.character ?? 'operator'
     this.styleVehicle(pose.vehicleType, pose.vehicleSkin)
     this.stale = 0
     if (immediate || !this.initialized) {
@@ -96,7 +112,9 @@ export class RemoteAvatar {
     delta = Math.atan2(Math.sin(delta), Math.cos(delta))
     this.yaw += delta * blend
 
-    this.body.root.visible = !this.driving
+    const useGenerated = this.generatedRoot !== undefined && this.currentCharacter === 'rift_scout'
+    this.body.root.visible = !this.driving && !useGenerated
+    if (this.generatedRoot) this.generatedRoot.visible = !this.driving && useGenerated
     this.vehicleRoot.visible = this.driving
     if (this.driving) {
       this.vehicleRoot.position.copy(this.position)
@@ -108,12 +126,14 @@ export class RemoteAvatar {
     const forward = this.velocity.x * -Math.sin(this.yaw) + this.velocity.z * -Math.cos(this.yaw)
     const side = this.velocity.x * -Math.cos(this.yaw) + this.velocity.z * Math.sin(this.yaw)
     this.animator.update(dt, speed, forward, side, 0, 0, performance.now() / 1000)
-    this.body.root.position.set(this.position.x, this.position.y, this.position.z)
-    this.body.root.rotation.y = this.yaw
+    const visual = useGenerated && this.generatedRoot ? this.generatedRoot : this.body.root
+    visual.position.set(this.position.x, this.position.y, this.position.z)
+    visual.rotation.y = this.yaw
   }
 
   dispose(scene: THREE.Scene): void {
     scene.remove(this.body.root)
+    if (this.generatedRoot) scene.remove(this.generatedRoot)
     scene.remove(this.vehicleRoot)
   }
 }

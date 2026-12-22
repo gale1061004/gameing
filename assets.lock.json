@@ -1,6 +1,10 @@
 {
   "version": 2,
   "groups": {
+    "models": {
+      "name": "Models",
+      "order": 20
+    },
     "share": {
       "name": "Share",
       "order": 10
@@ -8,6 +12,13 @@
   },
   "bundles": {},
   "assets": {
+    "assets/models/operator_rift_scout.glb": {
+      "path": "/manus-storage/public/game/sha256/e87471163dc4711e7abacebe3f868e220e468855312ba036c5461440567dd3e1.glb",
+      "sha256": "sha256:e87471163dc4711e7abacebe3f868e220e468855312ba036c5461440567dd3e1",
+      "size": 14085624,
+      "assetType": "model",
+      "groupId": "models"
+    },
     "assets/share/favicon.png": {
       "path": "/manus-storage/public/game/sha256/9eb7540dc1643df996657ed2cdd7d1210f060be56ee0b9c514334f5fff2d4ed2.png",
       "sha256": "sha256:9eb7540dc1643df996657ed2cdd7d1210f060be56ee0b9c514334f5fff2d4ed2",

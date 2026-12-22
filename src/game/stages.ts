@@ -22,6 +22,8 @@ export type Staged = {
   chars: Partial<Record<RobotLook, RobotAsset>>
   /** V4: Kai, the player's full body (stage 1, shadow-only). */
   player?: RobotAsset
+  /** Generated Rift Scout source model; uses a visual fallback until paid rigging is available. */
+  generatedOperator?: THREE.Object3D
   /** Hound quadruped scan (stage 2). */
   hound?: THREE.Object3D
   /** V5: ship-to-shore crane scan for the quay skyline (stage 2). */
@@ -78,6 +80,7 @@ export class StageLoader {
             const g = await A.gltf('assets/v4chars/player.glb')
             this.staged.player = { scene: g.scene, clips: inPlaceClips(g.animations) }
           },
+          async () => { this.staged.generatedOperator = (await A.gltf('assets/models/operator_rift_scout.glb')).scene },
           char('breacher'),
           async () => {
             const [additive, smoke, decals] = await Promise.all([
