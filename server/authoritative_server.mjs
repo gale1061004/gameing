@@ -33,6 +33,8 @@ const cleanName = value => String(value || '').replace(/[^\p{L}\p{N}_ -]/gu, '')
 const CHARACTER_IDS = new Set(['operator', 'breacher', 'sentinel', 'rift_scout'])
 const VEHICLE_TYPES = new Set(['ranger', 'buggy', 'hauler'])
 const VEHICLE_SKINS = new Set(['ember', 'ice', 'hazard'])
+const TEAM_MODES = new Set(['free_for_all', 'duo', 'squad'])
+const MAP_PRESETS = new Set(['kestrel_wide', 'ai_industrial', 'ai_quarry'])
 const pick = (value, allowed, fallback) => allowed.has(value) ? value : fallback
 const token = () => randomBytes(24).toString('base64url')
 const roomCode = () => {
@@ -60,6 +62,7 @@ class Room {
     this.phase = 'waiting'
     this.phaseEndsAt = 0
     this.matchEndsAt = 0
+    this.config = { teamMode: 'free_for_all', mapPreset: 'kestrel_wide', seed: Math.floor(Math.random() * 0x7fffffff) }
     this.seats = Array.from({ length: MAX_PLAYERS }, emptySeat)
     this.spectators = new Set()
   }
@@ -79,6 +82,8 @@ class Room {
       phase: this.phase,
       revision: this.revision,
       matchTimerMs: this.phase === 'live' ? Math.max(0, this.matchEndsAt - Date.now()) : 0,
+      hostSeat: 'p1',
+      config: { ...this.config },
       players: this.seats.flatMap((seat, index) => seat.socket?.readyState === WebSocket.OPEN ? [{
         id: seat.id,
         seat: `p${index + 1}`,
@@ -188,6 +193,21 @@ class Room {
     send(target, { type: 'voice_signal', marker: MARKER, room: this.code, from: `p${fromIndex + 1}`, kind: message.kind, data: message.data })
   }
 
+  start(ws) {
+    if (ws.role !== 'p1' || this.phase !== 'waiting' || this.connectedSeats() < 1) return
+    this.phase = 'countdown'
+    this.phaseEndsAt = Date.now() + COUNTDOWN_MS
+    this.broadcastRoom()
+  }
+
+  configure(ws, message) {
+    if (ws.role !== 'p1' || message.room !== this.code || this.phase !== 'waiting') return
+    if (!TEAM_MODES.has(message.teamMode) || !MAP_PRESETS.has(message.mapPreset) || !safeInt(message.seed)) return
+    this.config = { teamMode: message.teamMode, mapPreset: message.mapPreset, seed: message.seed }
+    this.lastActivity = Date.now()
+    this.broadcastRoom()
+  }
+
   tick(now) {
     for (const seat of this.seats) {
       if (seat.disconnectedAt && now - seat.disconnectedAt > RECONNECT_GRACE_MS) {
@@ -197,7 +217,7 @@ class Room {
       }
     }
     const players = this.connectedSeats()
-    if (players < 2 && this.phase !== 'waiting') {
+    if (players < 1 && this.phase !== 'waiting') {
       this.phase = 'waiting'
       this.phaseEndsAt = 0
       this.matchEndsAt = 0
@@ -304,6 +324,8 @@ websocketServer.on('connection', (ws, requestUrl) => {
     }
     if (!room) return
     if (message.type === 'pose' && ws.role !== 'spectator') room.pose(ws, message)
+    else if (message.type === 'start_room') room.start(ws)
+    else if (message.type === 'configure_room') room.configure(ws, message)
     else if (message.type === 'chat' && ws.role !== 'spectator') {
       const now = Date.now()
       if (now - (ws.lastChatAt || 0) < 250) { errorMessage(ws, 'rate_limited', 'CHAT RATE EXCEEDED'); return }

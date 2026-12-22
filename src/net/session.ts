@@ -1,6 +1,6 @@
 import { bootstrapUrl, Connection, type ConnectionState } from './connection'
 import {
-  BUILD, parseServerMessage, type CharacterId, type ChatEvent, type PoseMessage, type Role, type RoomState, type VehicleSkin, type VehicleType, type VoiceSignalEvent, type VoiceSignalKind,
+  BUILD, parseServerMessage, type CharacterId, type ChatEvent, type ConfigureRoomMessage, type MapPreset, type PoseMessage, type Role, type RoomState, type TeamMode, type VehicleSkin, type VehicleType, type VoiceSignalEvent, type VoiceSignalKind,
 } from './protocol'
 
 export type MultiplayerStatus = ConnectionState | 'connected'
@@ -107,6 +107,19 @@ export class MultiplayerSession {
   sendVoiceSignal(to: VoiceSignalEvent['from'], kind: VoiceSignalKind, data: string): boolean {
     if (!this.connected || !this.roomCode || this.role === 'spectator' || to === this.role) return false
     this.connection.send({ type: 'voice_signal', marker: BUILD, room: this.roomCode, to, kind, data })
+    return true
+  }
+
+  startRoom(): boolean {
+    if (!this.connected || !this.roomCode || this.role !== 'p1') return false
+    this.connection.send({ type: 'start_room', marker: BUILD, room: this.roomCode })
+    return true
+  }
+
+  configureRoom(teamMode: TeamMode, mapPreset: MapPreset, seed = Math.floor(Math.random() * 0x7fffffff)): boolean {
+    if (!this.connected || !this.roomCode || this.role !== 'p1') return false
+    const message: ConfigureRoomMessage = { type: 'configure_room', marker: BUILD, room: this.roomCode, teamMode, mapPreset, seed }
+    this.connection.send(message)
     return true
   }
 

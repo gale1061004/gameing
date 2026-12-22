@@ -468,14 +468,22 @@ body[data-screen='pause'] .screen-hud, body[data-screen='settings'] .screen-hud,
 .mp-paint-color { width: 32px; height: 25px; padding: 0; border: 1px solid rgba(105, 207, 240, 0.28); background: transparent; cursor: pointer; }
 .mp-paint-size { width: 100%; min-width: 60px; accent-color: #63dbff; cursor: pointer; }
 .mp-paint-tools .btn { min-width: 0; padding: 7px 8px; font-size: 10px; letter-spacing: 0.08em; }
+.mp-shop { margin: 10px 0 14px; padding: 10px; background: rgba(25, 15, 5, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 170, 90, 0.2); }
+.mp-shop-items { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mp-shop-item { min-width: 0; padding: 9px 8px; font-size: 10px; letter-spacing: .07em; }
+.mp-shop-item:disabled { opacity: .48; cursor: default; transform: none; }
 .mp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
 .mp-actions .btn, .mp-join, .mp-copy, .mp-close { min-width: 0; justify-content: center; padding: 11px 14px; font-size: 13px; letter-spacing: 0.12em; }
 .mp-actions .btn:not(.primary), .mp-join, .mp-copy { box-shadow: inset 0 0 0 1px rgba(105, 207, 240, 0.24); }
 .mp-actions .btn:not(.primary)::before, .mp-join::before, .mp-copy::before { background: #63dbff; box-shadow: 0 0 10px #63dbff; }
 .mp-join { width: 100%; margin: 6px 0 14px; }
 .mp-room { margin: 14px 0; padding: 12px; background: rgba(48, 184, 224, 0.08); box-shadow: inset 0 0 0 1px rgba(105, 207, 240, 0.25); }
-.mp-room-code { color: #e8fbff; font: 700 22px var(--display); letter-spacing: 0.18em; }
+.mp-room-code { color: #e8fbff; font: 700 clamp(25px, 5vw, 38px) var(--display); letter-spacing: 0.18em; user-select: all; text-shadow: 0 0 18px rgba(99, 219, 255, 0.45); }
 .mp-room-seats { margin: 5px 0 10px; color: #8fc9d8; font: 600 11px var(--display); letter-spacing: 0.12em; }
+.mp-host-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 10px 0; }
+.mp-host-controls label { display: grid; gap: 4px; color: #9acfe0; font: 700 10px var(--display); letter-spacing: 0.1em; }
+.mp-host-controls select { min-width: 125px; padding: 8px; border: 1px solid rgba(105, 207, 240, 0.28); background: rgba(0, 0, 0, 0.5); color: #f4fdff; font: 700 11px var(--display); }
+.mp-host-controls .btn { min-width: 0; padding: 9px 10px; font-size: 10px; letter-spacing: .08em; }
 .mp-copy { width: 100%; }
 .mp-status { margin-top: 16px; color: #64dfff; font: 700 12px var(--display); letter-spacing: 0.2em; }
 .mp-status[data-state='unavailable'] { color: #ff947e; }

@@ -9,14 +9,16 @@ import type { Quality } from './save'
 
 type Preset = { pixelRatio: number; shadows: boolean; shadowMap: number; bloom: boolean; samples: number; particles: number }
 export const QUALITY_PRESETS: Record<Quality, Preset> = {
-  low: { pixelRatio: 0.85, shadows: false, shadowMap: 1024, bloom: false, samples: 0, particles: 0.5 },
-  medium: { pixelRatio: 1, shadows: true, shadowMap: 2048, bloom: true, samples: 2, particles: 0.8 },
-  high: { pixelRatio: 1.5, shadows: true, shadowMap: 4096, bloom: true, samples: 4, particles: 1 },
+  low: { pixelRatio: 0.68, shadows: false, shadowMap: 512, bloom: false, samples: 0, particles: 0.32 },
+  medium: { pixelRatio: 0.95, shadows: true, shadowMap: 1536, bloom: true, samples: 1, particles: 0.68 },
+  high: { pixelRatio: 1.35, shadows: true, shadowMap: 3072, bloom: true, samples: 3, particles: 1 },
 }
 
 export function suggestQuality(): Quality {
   const cores = navigator.hardwareConcurrency ?? 4
-  if (cores <= 4) return 'medium'
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4
+  if (cores <= 4 || memory <= 4) return 'low'
+  if (cores <= 6 || memory <= 8) return 'medium'
   return 'high'
 }
 

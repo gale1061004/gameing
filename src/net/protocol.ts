@@ -7,6 +7,9 @@ export const SEATS = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10
 export type Seat = (typeof SEATS)[number]
 export type Role = Seat | 'spectator'
 export type Phase = 'waiting' | 'countdown' | 'live' | 'ended'
+export type TeamMode = 'free_for_all' | 'duo' | 'squad'
+export type MapPreset = 'kestrel_wide' | 'ai_industrial' | 'ai_quarry'
+export type RoomConfig = { teamMode: TeamMode; mapPreset: MapPreset; seed: number }
 export const CHARACTERS = ['operator', 'breacher', 'sentinel', 'rift_scout'] as const
 export type CharacterId = (typeof CHARACTERS)[number]
 export const VEHICLE_TYPES = ['ranger', 'buggy', 'hauler'] as const
@@ -39,6 +42,8 @@ export type RoomState = {
   phase: Phase
   revision: number
   matchTimerMs: number
+  hostSeat: Seat
+  config: RoomConfig
   players: PlayerPose[]
 }
 
@@ -76,7 +81,9 @@ export type LeaveMessage = { type: 'leave'; marker: string; room: string }
 export type ChatSendMessage = { type: 'chat'; marker: string; room: string; text: string }
 export type VoiceSignalKind = 'offer' | 'answer' | 'candidate'
 export type VoiceSignalMessage = { type: 'voice_signal'; marker: string; room: string; to: Seat; kind: VoiceSignalKind; data: string }
-export type ClientMessage = HelloMessage | PoseMessage | PingMessage | LeaveMessage | ChatSendMessage | VoiceSignalMessage
+export type StartRoomMessage = { type: 'start_room'; marker: string; room: string }
+export type ConfigureRoomMessage = { type: 'configure_room'; marker: string; room: string; teamMode: TeamMode; mapPreset: MapPreset; seed: number }
+export type ClientMessage = HelloMessage | PoseMessage | PingMessage | LeaveMessage | ChatSendMessage | VoiceSignalMessage | StartRoomMessage | ConfigureRoomMessage
 
 export type WelcomeMessage = {
   type: 'welcome'
@@ -96,7 +103,7 @@ export type ErrorCode = 'invalid_message' | 'incompatible_build' | 'room_full' |
 export type ErrorMessage = { type: 'error'; marker: string; code: ErrorCode; message: string }
 export type ServerMessage = WelcomeMessage | RoomMessage | PlayerJoinedMessage | PlayerLeftMessage | SnapshotMessage | PongMessage | ChatEvent | VoiceSignalEvent | ErrorMessage
 
-const TYPES = new Set(['hello', 'pose', 'ping', 'leave', 'chat', 'voice_signal'])
+const TYPES = new Set(['hello', 'pose', 'ping', 'leave', 'chat', 'voice_signal', 'start_room', 'configure_room'])
 const SERVER_TYPES = new Set(['welcome', 'room', 'player_joined', 'player_left', 'snapshot', 'pong', 'chat', 'voice_signal', 'error'])
 const ROOM_RE = /^[A-Z0-9]{4,8}$/
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -151,6 +158,11 @@ export function parseClientMessage(text: string): ClientMessage | null {
     && ['offer', 'answer', 'candidate'].includes(String(value.kind)) && typeof value.data === 'string' && value.data.length <= 12000
     ? value as VoiceSignalMessage
     : null
+  if (value.type === 'start_room') return typeof value.room === 'string' && validRoom(value.room) ? value as StartRoomMessage : null
+  if (value.type === 'configure_room') return typeof value.room === 'string' && validRoom(value.room)
+    && ['free_for_all', 'duo', 'squad'].includes(String(value.teamMode))
+    && ['kestrel_wide', 'ai_industrial', 'ai_quarry'].includes(String(value.mapPreset))
+    && isSafeInt(value.seed) ? value as ConfigureRoomMessage : null
   return isSafeInt(value.seq) && typeof value.room === 'string' && validRoom(value.room)
     && [value.x, value.y, value.z, value.yaw, value.vx, value.vz].every(isFiniteNumber)
     ? (value as PoseMessage)
@@ -196,6 +208,7 @@ function validRoomState(value: unknown, roomCode: string, lastRevision: number):
   if (!isSafeInt(value.maxPlayers) || value.maxPlayers < 1 || value.maxPlayers > SEATS.length) return false
   if (!isSafeInt(value.connectedSeats) || value.connectedSeats > value.maxPlayers || !isSafeInt(value.spectators) || value.spectators > 8) return false
   if (!['waiting', 'countdown', 'live', 'ended'].includes(String(value.phase))) return false
-  if (!isSafeInt(value.revision) || value.revision < lastRevision || !isSafeInt(value.matchTimerMs)) return false
+  if (!isSafeInt(value.revision) || value.revision < lastRevision || !isSafeInt(value.matchTimerMs) || !isSeat(value.hostSeat)) return false
+  if (!isRecord(value.config) || !['free_for_all', 'duo', 'squad'].includes(String(value.config.teamMode)) || !['kestrel_wide', 'ai_industrial', 'ai_quarry'].includes(String(value.config.mapPreset)) || !isSafeInt(value.config.seed)) return false
   return Array.isArray(value.players) && value.players.length <= value.maxPlayers && value.players.every(validPlayer)
 }

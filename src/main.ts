@@ -99,6 +99,9 @@ async function boot(): Promise<void> {
       latestRoom = room
       latestRole = role
       game?.syncRemotePlayers(room, role)
+      if (room && (room.phase === 'countdown' || room.phase === 'live') && game && game.mode === 'attract') {
+        startMatch('deathmatch')
+      }
       comms?.setRoom(room, role)
       lobby?.update(multiplayer.connection.state === 'open' ? 'connected' : multiplayer.connection.state, multiplayer.detail, room, role)
     },

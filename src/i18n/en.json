@@ -50,7 +50,7 @@
   "settings.sfx": "Effects volume",
   "settings.quality": "Graphics quality",
   "settings.quality.low": "Low",
-  "settings.quality.medium": "Medium",
+  "settings.quality.medium": "Balanced",
   "settings.quality.high": "High",
   "settings.invertY": "Invert mouse Y",
   "settings.reducedMotion": "Reduce camera motion",

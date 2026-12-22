@@ -1,6 +1,7 @@
 import { MultiplayerSession, type MultiplayerProfile, type MultiplayerStatus } from '../net/session'
-import { CHARACTERS, sanitizeDisplayName, sanitizeRoom, VEHICLE_SKINS, VEHICLE_TYPES, type Role, type RoomState } from '../net/protocol'
+import { CHARACTERS, sanitizeDisplayName, sanitizeRoom, VEHICLE_SKINS, VEHICLE_TYPES, type MapPreset, type Role, type RoomState, type TeamMode } from '../net/protocol'
 import { loadVehiclePaint, saveVehiclePaint, type VehiclePaintData } from '../game/vehicle-paint'
+import { AI_CATALOG, loadInventory, purchaseTestItem, type InventoryState } from '../game/inventory'
 
 const PROFILE_KEY = 'ironrift.multiplayer.profile'
 const DEFAULT_PROFILE: MultiplayerProfile = { character: 'operator', vehicleType: 'ranger', vehicleSkin: 'ember' }
@@ -21,6 +22,7 @@ export class MultiplayerLobby {
   private readonly paintColor: HTMLInputElement
   private readonly paintSize: HTMLInputElement
   private paintData: VehiclePaintData
+  private inventory: InventoryState
   private paintPointer = -1
   private visible = false
 
@@ -52,10 +54,11 @@ export class MultiplayerLobby {
           <canvas class="mp-paint-canvas" width="384" height="192"></canvas>
           <div class="mp-paint-tools"><label>COLOR <input class="mp-paint-color" type="color" value="#ff9a2e" /></label><label>BRUSH <input class="mp-paint-size" type="range" min="4" max="44" value="16" /></label><button class="mp-paint-clear btn" type="button">CLEAR</button><button class="mp-paint-save btn" type="button">APPLY PAINT</button></div>
         </div>
+        <div class="mp-shop"><div class="mp-paint-head"><span>AI FABRICATION SHOP // TEST</span><small class="mp-credits"></small></div><div class="mp-shop-items"></div></div>
         <div class="mp-actions"><button class="mp-create btn primary">CREATE ROOM</button><button class="mp-spectate btn">SPECTATE</button></div>
         <label class="mp-field"><span>ROOM CODE</span><input class="mp-code" maxlength="8" placeholder="ABC123" autocomplete="off" /></label>
         <button class="mp-join btn">JOIN ROOM</button>
-        <div class="mp-room" hidden><div class="mp-room-code"></div><div class="mp-room-seats"></div><button class="mp-copy btn">COPY INVITE</button></div>
+        <div class="mp-room" hidden><div class="mp-room-code"></div><div class="mp-room-seats"></div><div class="mp-host-controls" hidden><label>TEAM MODE <select class="mp-team"><option value="free_for_all">FREE FOR ALL</option><option value="duo">TEAM DUO</option><option value="squad">TEAM SQUAD</option></select></label><label>AI MAP <select class="mp-map"><option value="kestrel_wide">KESTREL WIDE</option><option value="ai_industrial">AI INDUSTRIAL</option><option value="ai_quarry">AI QUARRY</option></select></label><button class="mp-configure btn">APPLY ROOM SETTINGS</button><button class="mp-start btn primary">START MATCH</button></div><button class="mp-copy btn">COPY INVITE</button></div>
         <div class="mp-status">OFFLINE NETWORK</div>
         <div class="mp-detail">Local server: server/authoritative_server.mjs</div>
         <button class="mp-close btn">RETURN TO TITLE</button>
@@ -74,9 +77,11 @@ export class MultiplayerLobby {
     this.paintColor = this.panel.querySelector<HTMLInputElement>('.mp-paint-color')!
     this.paintSize = this.panel.querySelector<HTMLInputElement>('.mp-paint-size')!
     this.paintData = loadVehiclePaint()
+    this.inventory = loadInventory()
     this.bindPaintEditor()
     this.renderPaintPreview()
     this.restoreProfile()
+    this.renderShop()
 
     this.panel.querySelector('.mp-create')!.addEventListener('click', () => this.session.create(sanitizeDisplayName(this.nameInput.value), this.profile()))
     this.panel.querySelector('.mp-spectate')!.addEventListener('click', () => {
@@ -87,6 +92,12 @@ export class MultiplayerLobby {
     this.panel.querySelector('.mp-join')!.addEventListener('click', () => this.session.join(sanitizeRoom(this.codeInput.value), sanitizeDisplayName(this.nameInput.value), false, this.profile()))
     this.panel.querySelector('.mp-copy')!.addEventListener('click', () => {
       void this.session.copyInvite().then(ok => this.setDetail(ok ? 'INVITE COPIED TO CLIPBOARD' : 'COPY FAILED · SHARE THE ROOM CODE'))
+    })
+    this.panel.querySelector('.mp-start')!.addEventListener('click', () => this.session.startRoom())
+    this.panel.querySelector('.mp-configure')!.addEventListener('click', () => {
+      const team = this.panel.querySelector<HTMLSelectElement>('.mp-team')!.value as TeamMode
+      const map = this.panel.querySelector<HTMLSelectElement>('.mp-map')!.value as MapPreset
+      this.session.configureRoom(team, map)
     })
     this.panel.querySelector('.mp-close')!.addEventListener('click', () => this.hide())
   }
@@ -108,9 +119,14 @@ export class MultiplayerLobby {
     this.detailEl.textContent = detail
     if (room) {
       this.roomEl.hidden = false
-      this.roomEl.querySelector('.mp-room-code')!.textContent = `ROOM ${room.code} · ${role?.toUpperCase() ?? 'PLAYER'}`
+      this.roomEl.querySelector('.mp-room-code')!.textContent = `ROOM CODE  ${room.code}  ·  ${role === room.hostSeat ? 'HOST' : role?.toUpperCase() ?? 'PLAYER'}`
       const phase = room.phase === 'waiting' ? 'WAITING ROOM' : room.phase.toUpperCase()
-      this.seatsEl.textContent = `${room.connectedSeats}/${room.maxPlayers} OPERATORS · ${room.spectators} SPECTATORS · ${phase}`
+      const mode = room.config.teamMode === 'free_for_all' ? 'FREE FOR ALL' : room.config.teamMode.toUpperCase()
+      this.seatsEl.textContent = `${room.connectedSeats}/${room.maxPlayers} OPERATORS · ${room.spectators} SPECTATORS · ${phase} · ${mode} · ${room.config.mapPreset}`
+      const controls = this.panel.querySelector<HTMLElement>('.mp-host-controls')!
+      controls.hidden = role !== room.hostSeat || room.phase !== 'waiting'
+      this.panel.querySelector<HTMLSelectElement>('.mp-team')!.value = room.config.teamMode
+      this.panel.querySelector<HTMLSelectElement>('.mp-map')!.value = room.config.mapPreset
     } else this.roomEl.hidden = true
   }
 
@@ -142,6 +158,27 @@ export class MultiplayerLobby {
   }
 
   private setDetail(text: string): void { this.detailEl.textContent = text }
+
+  private renderShop(): void {
+    const credits = this.panel.querySelector<HTMLElement>('.mp-credits')!
+    const items = this.panel.querySelector<HTMLElement>('.mp-shop-items')!
+    credits.textContent = `${this.inventory.credits} TEST CREDITS · ${this.inventory.owned.length} OWNED`
+    items.replaceChildren(...AI_CATALOG.map(item => {
+      const button = document.createElement('button')
+      button.className = 'btn mp-shop-item'
+      button.type = 'button'
+      const owned = this.inventory.owned.includes(item.id)
+      button.textContent = `${item.label} · ${owned ? 'OWNED' : item.status === 'pending' ? 'PENDING' : `${item.price} C`}`
+      button.disabled = owned
+      button.addEventListener('click', () => {
+        const result = purchaseTestItem(this.inventory, item)
+        this.inventory = result.state
+        this.setDetail(result.message)
+        this.renderShop()
+      })
+      return button
+    }))
+  }
 
   private bindPaintEditor(): void {
     const point = (event: PointerEvent): { x: number; y: number } => {
