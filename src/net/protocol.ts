@@ -207,6 +207,10 @@ function validPlayer(value: unknown): value is PlayerPose {
 
 function validRoomState(value: unknown, roomCode: string, lastRevision: number): value is RoomState {
   if (!isRecord(value) || !validRoom(String(value.code)) || (roomCode && value.code !== roomCode)) return false
+  // Keep the client compatible while Render rolls out the matching authoritative server.
+  if (!isSeat(value.hostSeat)) value.hostSeat = 'p1'
+  if (!isRecord(value.config)) value.config = { gameMode: 'deathmatch', teamMode: 'free_for_all', mapPreset: 'kestrel_wide', seed: 0 }
+  else if (!['deathmatch', 'team_deathmatch', 'onslaught'].includes(String(value.config.gameMode))) value.config.gameMode = 'deathmatch'
   if (!isSafeInt(value.maxPlayers) || value.maxPlayers < 1 || value.maxPlayers > SEATS.length) return false
   if (!isSafeInt(value.connectedSeats) || value.connectedSeats > value.maxPlayers || !isSafeInt(value.spectators) || value.spectators > 8) return false
   if (!['waiting', 'countdown', 'live', 'ended'].includes(String(value.phase))) return false

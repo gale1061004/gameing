@@ -1,7 +1,8 @@
 import { MultiplayerSession, type MultiplayerProfile, type MultiplayerStatus } from '../net/session'
-import { CHARACTERS, sanitizeDisplayName, sanitizeRoom, VEHICLE_SKINS, VEHICLE_TYPES, type GameMode, type MapPreset, type Role, type RoomState, type TeamMode } from '../net/protocol'
+import { CHARACTERS, sanitizeDisplayName, sanitizeRoom, VEHICLE_SKINS, VEHICLE_TYPES, type GameMode, type MapPreset, type Role, type RoomState, type TeamMode, type VehicleSkin, type VehicleType } from '../net/protocol'
 import { loadVehiclePaint, saveVehiclePaint, type VehiclePaintData } from '../game/vehicle-paint'
 import { AI_CATALOG, loadInventory, purchaseTestItem, type InventoryState } from '../game/inventory'
+import { VehiclePreview } from './vehicle-preview'
 
 const PROFILE_KEY = 'ironrift.multiplayer.profile'
 const DEFAULT_PROFILE: MultiplayerProfile = { character: 'operator', vehicleType: 'ranger', vehicleSkin: 'ember' }
@@ -23,6 +24,7 @@ export class MultiplayerLobby {
   private readonly paintSize: HTMLInputElement
   private paintData: VehiclePaintData
   private inventory: InventoryState
+  private readonly vehiclePreview: VehiclePreview
   private paintPointer = -1
   private visible = false
 
@@ -49,6 +51,7 @@ export class MultiplayerLobby {
           <label class="mp-field"><span>VEHICLE</span><select class="mp-vehicle"><option value="ranger">RANGER</option><option value="buggy">BUGGY</option><option value="hauler">HAULER</option></select></label>
           <label class="mp-field"><span>SKIN</span><select class="mp-skin"><option value="ember">EMBER</option><option value="ice">ICE</option><option value="hazard">HAZARD</option></select></label>
         </div>
+        <div class="mp-vehicle-preview"><canvas class="mp-vehicle-canvas"></canvas><span>3D LOADOUT PREVIEW · ROTATING</span></div>
         <div class="mp-paint">
           <div class="mp-paint-head"><span>VEHICLE PAINT // SIDE PANEL DECAL</span><small>LOCAL · MAX 120 STROKES</small></div>
           <canvas class="mp-paint-canvas" width="384" height="192"></canvas>
@@ -76,12 +79,16 @@ export class MultiplayerLobby {
     this.paintCanvas = this.panel.querySelector<HTMLCanvasElement>('.mp-paint-canvas')!
     this.paintColor = this.panel.querySelector<HTMLInputElement>('.mp-paint-color')!
     this.paintSize = this.panel.querySelector<HTMLInputElement>('.mp-paint-size')!
+    this.vehiclePreview = new VehiclePreview(this.panel.querySelector<HTMLCanvasElement>('.mp-vehicle-canvas')!)
     this.paintData = loadVehiclePaint()
     this.inventory = loadInventory()
     this.bindPaintEditor()
     this.renderPaintPreview()
     this.restoreProfile()
     this.renderShop()
+    const updatePreview = () => this.vehiclePreview.setLoadout(this.vehicleInput.value as VehicleType, this.skinInput.value as VehicleSkin)
+    this.vehicleInput.addEventListener('change', updatePreview)
+    this.skinInput.addEventListener('change', updatePreview)
 
     this.panel.querySelector('.mp-create')!.addEventListener('click', () => this.session.create(sanitizeDisplayName(this.nameInput.value), this.profile()))
     this.panel.querySelector('.mp-spectate')!.addEventListener('click', () => {
