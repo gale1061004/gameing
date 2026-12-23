@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { RAPIER, type Physics } from '../engine/physics'
 import { CONFIG } from './config'
 import { tuning } from './tuning'
@@ -24,6 +25,7 @@ export class Player {
   facing = 0
   private readonly controller: RAPIER.KinematicCharacterController
   private readonly model = new THREE.Group()
+  private readonly loader = new GLTFLoader()
   private readonly eyes: THREE.Mesh
   private readonly shadow: THREE.Mesh
   private coyote = 0
@@ -75,6 +77,24 @@ export class Player {
 
   get dashing(): boolean {
     return this.dashTime > 0
+  }
+
+  setFirstPerson(enabled: boolean): void {
+    this.model.visible = !enabled
+  }
+
+  applyCharacterModel(url: string): void {
+    this.loader.load(url, gltf => {
+      this.model.clear()
+      const loaded = gltf.scene
+      loaded.scale.setScalar(1.15)
+      loaded.position.y = -.85
+      loaded.traverse(object => {
+        if (object instanceof THREE.Mesh) { object.castShadow = true; object.frustumCulled = false }
+      })
+      this.model.add(loaded)
+      this.model.visible = false
+    })
   }
 
   /** One fixed step. `cameraYaw` makes stick/WASD movement camera-relative. */

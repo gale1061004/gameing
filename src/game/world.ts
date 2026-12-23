@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Physics } from '../engine/physics'
 import { RAPIER } from '../engine/physics'
 
@@ -26,7 +27,7 @@ export const ISLANDS: Island[] = [
   { x: 0, z: -12, top: 10.5, r: 3, cores: 3 },
 ]
 
-const LINKS: Link[] = [
+export const LINKS: Link[] = [
   { a: 0, b: 1, kind: 'stones' },
   { a: 1, b: 2, kind: 'stones' },
   { a: 2, b: 3, kind: 'stones' },
@@ -106,11 +107,13 @@ export type DroneRoute = { center: THREE.Vector3; radius: number; phase: number;
 export class World {
   readonly scene = new THREE.Scene()
   readonly sun: THREE.DirectionalLight
-  readonly spawn = new THREE.Vector3(0, 1.2, 3)
+  readonly spawn = new THREE.Vector3(0, 1.2, 18)
   readonly coreSpots: THREE.Vector3[] = []
   readonly droneRoutes: DroneRoute[] = []
   readonly movers: MovingPlatform[] = []
   private clouds: THREE.Object3D[] = []
+  private vehicle?: THREE.Object3D
+  private readonly loader = new GLTFLoader()
 
   constructor(private readonly physics: Physics, shadowMapSize: number) {
     const random = rng(1337)
@@ -131,23 +134,10 @@ export class World {
     this.sun.shadow.normalBias = 0.03
     this.scene.add(this.sun, this.sun.target)
 
-    ISLANDS.forEach((island, i) => this.addIsland(island, i, random))
-    for (const link of LINKS) {
-      const a = ISLANDS[link.a]
-      const b = ISLANDS[link.b]
-      if (link.kind === 'stones') this.addStones(a, b, random)
-      else this.addMover(a, b, link.a * 7 + link.b)
-    }
+    this.addTacticalMap(random)
     this.addClouds(random)
-    this.addDistantIslands(random)
 
-    // Patrol drones circle over the larger islands (never the spawn hub); the summit gets a tight guard.
-    for (const i of [1, 3, 5, 7]) {
-      const isl = ISLANDS[i]
-      this.droneRoutes.push({ center: new THREE.Vector3(isl.x, isl.top + 1.1, isl.z), radius: isl.r * 0.62, phase: random() * Math.PI * 2, dir: random() > 0.5 ? 1 : -1 })
-    }
-    const summit = ISLANDS[9]
-    this.droneRoutes.push({ center: new THREE.Vector3(summit.x, summit.top + 1.1, summit.z), radius: 1.9, phase: 0, dir: 1 })
+    for (const center of [[-48, -42], [46, -28], [-38, 48], [52, 40]]) this.droneRoutes.push({ center: new THREE.Vector3(center[0], 1.4, center[1]), radius: 12, phase: random() * Math.PI * 2, dir: random() > 0.5 ? 1 : -1 })
   }
 
   /** Per-frame ambience (clouds, shadow frustum follows the player). */
@@ -172,6 +162,64 @@ export class World {
       m.delta.set(target.x - cur.x, target.y - cur.y, target.z - cur.z)
       m.body.setNextKinematicTranslation(target)
     }
+  }
+
+  private addTacticalMap(random: () => number): void {
+    const groundMat = new THREE.MeshStandardMaterial({ color: '#263440', roughness: .94, metalness: .08 })
+    const roadMat = new THREE.MeshStandardMaterial({ color: '#111923', roughness: .88, metalness: .12 })
+    const coverMat = new THREE.MeshStandardMaterial({ color: '#52646b', roughness: .78, metalness: .15 })
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(240, .6, 240), groundMat)
+    ground.position.y = -.3
+    ground.receiveShadow = true
+    this.scene.add(ground)
+    this.physics.addStaticBox(new THREE.Vector3(0, -.3, 0), new THREE.Vector3(120, .3, 120))
+    const road = new THREE.Mesh(new THREE.BoxGeometry(18, .025, 240), roadMat)
+    road.position.y = .02
+    this.scene.add(road)
+    const crossRoad = new THREE.Mesh(new THREE.BoxGeometry(240, .028, 16), roadMat)
+    crossRoad.position.y = .025
+    this.scene.add(crossRoad)
+    for (let i = 0; i < 34; i += 1) {
+      const x = (random() - .5) * 190
+      const z = (random() - .5) * 190
+      if (Math.abs(x) < 15 || Math.abs(z) < 13) continue
+      const half = new THREE.Vector3(2.4 + random() * 1.5, .9, 1.2)
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2), coverMat)
+      mesh.position.set(x, half.y, z)
+      mesh.rotation.y = random() * Math.PI
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      this.scene.add(mesh)
+      this.physics.addStaticBox(mesh.position, half, mesh.quaternion)
+    }
+    for (const [x, z, h] of [[-70, -70, 12], [70, -70, 16], [-70, 70, 10], [70, 70, 14]]) {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(5, h, 5), new THREE.MeshStandardMaterial({ color: '#40535a', roughness: .72, metalness: .26 }))
+      tower.position.set(x, h / 2, z)
+      tower.castShadow = true
+      this.scene.add(tower)
+      this.physics.addStaticBox(tower.position, new THREE.Vector3(2.5, h / 2, 2.5))
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .5, 10), glow(new THREE.Color('#ff5d4d'), 3))
+      beacon.position.set(x, h + .3, z)
+      this.scene.add(beacon)
+    }
+    for (const [x, z] of [[-92, 0], [92, 0], [0, -92], [0, 92]]) {
+      const light = new THREE.PointLight('#9ed8ff', 8, 32, 2)
+      light.position.set(x, 7, z)
+      this.scene.add(light)
+    }
+    for (let i = 0; i < 32; i += 1) this.coreSpots.push(new THREE.Vector3((random() - .5) * 180, 1.1, (random() - .5) * 180))
+  }
+
+  applyVehicleModel(url: string): void {
+    this.loader.load(url, gltf => {
+      if (this.vehicle) this.scene.remove(this.vehicle)
+      this.vehicle = gltf.scene
+      this.vehicle.scale.setScalar(.08)
+      this.vehicle.position.set(this.spawn.x + 4, this.spawn.y - 1, this.spawn.z + 4)
+      this.vehicle.rotation.y = Math.PI * .65
+      this.vehicle.traverse(object => { if (object instanceof THREE.Mesh) { object.castShadow = true; object.receiveShadow = true } })
+      this.scene.add(this.vehicle)
+    })
   }
 
   private makeSky(): THREE.Mesh {
@@ -208,7 +256,7 @@ export class World {
     return sky
   }
 
-  private addIsland(isl: Island, index: number, random: () => number): void {
+  addIsland(isl: Island, index: number, random: () => number): void {
     const group = new THREE.Group()
     group.position.set(isl.x, isl.top, isl.z)
 
@@ -280,7 +328,7 @@ export class World {
     this.physics.addStaticCylinder(new THREE.Vector3(x, y + 1.2 * scale, z), 0.28 * scale, 2.4 * scale)
   }
 
-  private addStones(a: Island, b: Island, random: () => number): void {
+  addStones(a: Island, b: Island, random: () => number): void {
     const stones = planStones(a, b)
     stones.forEach((s, i) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(STONE, 0.55, STONE), flat(PALETTE.stone))
@@ -300,7 +348,7 @@ export class World {
     })
   }
 
-  private addMover(a: Island, b: Island, seed: number): void {
+  addMover(a: Island, b: Island, seed: number): void {
     const dir = new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize()
     const half = new THREE.Vector3(1.3, 0.25, 1.3)
     const from = new THREE.Vector3(a.x, a.top - half.y, a.z).addScaledVector(dir, a.r + half.x + 0.25)
@@ -339,7 +387,7 @@ export class World {
     }
   }
 
-  private addDistantIslands(random: () => number): void {
+  addDistantIslands(random: () => number): void {
     for (let i = 0; i < 9; i += 1) {
       const angle = (i / 9) * Math.PI * 2 + random() * 0.4
       const dist = 75 + random() * 35

@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: riftforge-command-ops
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    startCommand: node server/index.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: ADMIN_ACCESS_TOKEN
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: AI_MODEL
+        value: gpt-4o-mini
+      - key: ALLOW_PUBLIC_AI
+        value: "false"
+      - key: ADMIN_PERMISSIONS
+        value: admin:fly,admin:grant,admin:spawn,admin:nameplate,admin:voice,admin:ai

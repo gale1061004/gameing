@@ -13,6 +13,7 @@ import { Effects } from './fx'
 import { Player, type PlayerEvent } from './player'
 import { collect, createRun, damage, tick, type RunState } from './rules'
 import { World } from './world'
+import type { NetworkPlayer, NetworkSnapshot } from '../net/realtime'
 
 export type Mode = 'attract' | 'playing' | 'paused' | 'ended'
 export type Hint = 'move' | 'look' | 'jump' | 'dash' | 'cores'
@@ -22,6 +23,7 @@ export type GameHooks = {
   popup(text: string, screen: { x: number; y: number }, kind: 'score' | 'hurt'): void
   hurt(): void
   hint(hint: Hint | null): void
+  fire?(): void
   /** The first-run tutorial reached its last step. */
   tutorialDone(): void
   end(run: RunState): void
@@ -49,6 +51,11 @@ export class Game {
   private tutorialLook = 0
   private tutorialStart = new THREE.Vector3()
   private readonly down = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
+  private readonly remoteGroup = new THREE.Group()
+  private readonly remotePlayers = new Map<string, THREE.Group>()
+  private readonly weapon = new THREE.Group()
+  private readonly safeZone = new THREE.Mesh(new THREE.CircleGeometry(1, 96), new THREE.MeshBasicMaterial({ color: '#7ef9ff', transparent: true, opacity: .08, side: THREE.DoubleSide }))
+  private fireCooldown = 0
 
   constructor(
     private readonly renderer: Renderer,
@@ -60,9 +67,15 @@ export class Game {
     this.world = new World(this.physics, renderer.shadowMapSize)
     this.player = new Player(this.physics, this.world.spawn, this.world.movers)
     this.cam = new FollowCamera(this.physics, this.player.collider)
+    this.player.setFirstPerson(true)
+    this.weapon.add(this.buildWeapon())
+    this.cam.camera.add(this.weapon)
     this.cores = new Collectibles(this.world.coreSpots)
     this.drones = new Drones(this.physics, this.world.droneRoutes)
-    this.world.scene.add(this.player.root, this.player.shadowMesh, this.cores.group, this.drones.group, this.fx.mesh)
+    this.world.scene.add(this.player.root, this.player.shadowMesh, this.cores.group, this.drones.group, this.fx.mesh, this.remoteGroup)
+    this.safeZone.rotation.x = -Math.PI / 2
+    this.safeZone.position.y = .08
+    this.world.scene.add(this.safeZone)
     this.run = createRun(this.cores.total)
     this.cam.reset(this.world.spawn, 0.6)
   }
@@ -81,6 +94,7 @@ export class Game {
     this.cam.pitch = 0.42
     this.cam.reset(this.world.spawn, 0)
     this.run = { ...createRun(this.cores.total), unranked: tuning.unranked }
+    this.fireCooldown = 0
     this.mode = 'playing'
     this.input.endFrame()
     this.input.takeLook()
@@ -104,6 +118,38 @@ export class Game {
   toTitle(): void {
     this.mode = 'attract'
     this.hooks.hint(null)
+    this.clearRemotePlayers()
+  }
+
+  networkPose(): { x: number; y: number; z: number; yaw: number } {
+    const position = this.player.position
+    return { x: position.x, y: position.y, z: position.z, yaw: this.cam.yaw }
+  }
+
+  applyNetworkSnapshot(snapshot: NetworkSnapshot): void {
+    this.safeZone.position.set(snapshot.safeZone.cx, .08, snapshot.safeZone.cz)
+    this.safeZone.scale.setScalar(snapshot.safeZone.radius)
+    const active = new Set(snapshot.players.map(player => player.id))
+    for (const [id, group] of this.remotePlayers) {
+      if (!active.has(id)) { this.remoteGroup.remove(group); this.remotePlayers.delete(id) }
+    }
+    for (const player of snapshot.players) {
+      const group = this.remotePlayers.get(player.id) ?? this.createRemotePlayer(player)
+      group.position.lerp(new THREE.Vector3(player.x, player.y, player.z), 0.45)
+      group.rotation.y = player.yaw
+      group.userData.name = player.name
+      group.userData.team = player.team
+    }
+  }
+
+  clearRemotePlayers(): void {
+    for (const group of this.remotePlayers.values()) this.remoteGroup.remove(group)
+    this.remotePlayers.clear()
+  }
+
+  applyLoadout(loadout: { characterUrl?: string; vehicleUrl?: string }): void {
+    if (loadout.characterUrl) this.player.applyCharacterModel(loadout.characterUrl)
+    if (loadout.vehicleUrl) this.world.applyVehicleModel(loadout.vehicleUrl)
   }
 
   setQuality(quality: Quality): void {
@@ -122,6 +168,7 @@ export class Game {
 
   step(dt: number): void {
     this.simTime += dt
+    this.fireCooldown = Math.max(0, this.fireCooldown - dt)
     // Presses are always consumed so a jump pressed in a menu never fires on resume.
     const jumpPressed = this.input.consume('jump')
     const dashPressed = this.input.consume('dash')
@@ -144,6 +191,15 @@ export class Game {
         this.cam.yaw,
         events,
       )
+      if (this.input.held('fire') && this.fireCooldown <= 0) {
+        this.fireCooldown = 0.12
+        this.weapon.userData.recoil = 1
+        this.weapon.userData.flash = 1
+        const direction = new THREE.Vector3()
+        this.cam.camera.getWorldDirection(direction)
+        if (this.drones.shoot(this.physics, this.cam.camera.position, direction)) this.hooks.popup('HIT', { x: this.renderer.canvas.clientWidth / 2, y: this.renderer.canvas.clientHeight / 2 }, 'score')
+        this.hooks.fire?.()
+      }
     }
     this.drones.step(dt, rage)
     this.physics.step(dt)
@@ -216,6 +272,15 @@ export class Game {
       this.cam.update(target, look, frameSeconds, false, this.reducedMotion)
     }
     this.player.animate(frameSeconds, this.time, this.run.invulnerable > 0 && this.mode === 'playing', this.groundBelow(target))
+    const weapon = this.weapon as THREE.Group | undefined
+    if (weapon) {
+      const recoil = Number(weapon.userData.recoil ?? 0)
+      weapon.userData.recoil = Math.max(0, recoil - frameSeconds * 10)
+      weapon.position.z = -recoil * 0.08
+      weapon.userData.flash = Math.max(0, Number(weapon.userData.flash ?? 0) - frameSeconds * 18)
+      const flash = weapon.getObjectByName('muzzle-flash')
+      if (flash) flash.visible = Number(weapon.userData.flash ?? 0) > 0
+    }
     this.cores.animate(frameSeconds)
     this.drones.animate(frameSeconds, this.mode === 'playing' && this.run.timeLeft <= CONFIG.drones.rageAt)
     this.fx.update(frameSeconds)
@@ -281,6 +346,44 @@ export class Game {
     this.down.origin = { x: p.x, y: p.y, z: p.z }
     const hit = this.physics.world.castRay(this.down, 30, true, undefined, undefined, this.player.collider)
     return hit ? p.y - hit.timeOfImpact : null
+  }
+
+  private createRemotePlayer(player: NetworkPlayer): THREE.Group {
+    const group = new THREE.Group()
+    const color = player.team === 'alpha' ? '#58c7ff' : '#ff765e'
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.75, 5, 10), new THREE.MeshStandardMaterial({ color, roughness: .72 }))
+    body.position.y = .65
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(.42, .12, .18), new THREE.MeshStandardMaterial({ color: '#162234', metalness: .7, roughness: .25 }))
+    visor.position.set(0, 1.14, -.26)
+    group.add(body, visor)
+    group.position.set(player.x, player.y, player.z)
+    group.userData.name = player.name
+    this.remotePlayers.set(player.id, group)
+    this.remoteGroup.add(group)
+    return group
+  }
+
+  private buildWeapon(): THREE.Group {
+    const rifle = new THREE.Group()
+    rifle.position.set(.34, -.3, -.62)
+    rifle.rotation.set(-.08, -.12, -.04)
+    const dark = new THREE.MeshStandardMaterial({ color: '#151b25', metalness: .72, roughness: .24 })
+    const accent = new THREE.MeshStandardMaterial({ color: '#d8893f', metalness: .35, roughness: .4 })
+    const body = new THREE.Mesh(new THREE.BoxGeometry(.18, .2, .82), dark)
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .6, 10), dark)
+    barrel.rotation.x = Math.PI / 2
+    barrel.position.z = -.68
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(.06, .08, .16), accent)
+    sight.position.set(0, .14, -.2)
+    const flash = new THREE.Mesh(new THREE.ConeGeometry(.16, .42, 8), new THREE.MeshBasicMaterial({ color: '#ffd35c', transparent: true }))
+    flash.name = 'muzzle-flash'
+    flash.rotation.x = -Math.PI / 2
+    flash.position.z = -1.02
+    flash.visible = false
+    rifle.add(body, barrel, sight, flash)
+    rifle.userData.recoil = 0
+    rifle.userData.flash = 0
+    return rifle
   }
 
   project(world: THREE.Vector3): { x: number; y: number } {

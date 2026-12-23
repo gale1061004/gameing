@@ -3,7 +3,7 @@ import { RAPIER, type Physics } from '../engine/physics'
 import { CONFIG } from './config'
 import type { DroneRoute } from './world'
 
-type Drone = { root: THREE.Group; body: RAPIER.RigidBody; route: DroneRoute; angle: number; rotor: THREE.Object3D; eye: THREE.Mesh }
+type Drone = { root: THREE.Group; body: RAPIER.RigidBody; route: DroneRoute; angle: number; rotor: THREE.Object3D; eye: THREE.Mesh; alive: boolean }
 
 /**
  * Patrol drones: kinematic bodies on circular routes. They physically block the player and cost
@@ -36,7 +36,7 @@ export class Drones {
       root.position.copy(this.pointOn(route, route.phase))
       this.group.add(root)
       const rb = physics.addKinematic(root, RAPIER.ColliderDesc.ball(CONFIG.drones.radius * 0.8))
-      this.drones.push({ root, body: rb, route, angle: route.phase, rotor, eye })
+      this.drones.push({ root, body: rb, route, angle: route.phase, rotor, eye, alive: true })
     }
   }
 
@@ -57,6 +57,7 @@ export class Drones {
     const reach = CONFIG.drones.radius + playerRadius + 0.05
     const out: THREE.Vector3[] = []
     for (const d of this.drones) {
+      if (!d.alive) continue
       const t = d.body.translation()
       const p = new THREE.Vector3(t.x, t.y, t.z)
       // The player is a capsule: compare against the nearest point on its segment.
@@ -66,8 +67,29 @@ export class Drones {
     return out
   }
 
+  shoot(physics: Physics, origin: THREE.Vector3, direction: THREE.Vector3): boolean {
+    let best: Drone | undefined
+    let bestDistance = Infinity
+    for (const d of this.drones) {
+      if (!d.alive) continue
+      const t = d.body.translation()
+      const point = new THREE.Vector3(t.x, t.y, t.z)
+      const to = point.sub(origin)
+      const along = to.dot(direction)
+      if (along < 0 || along > 120) continue
+      const miss = to.sub(direction.clone().multiplyScalar(along)).length()
+      if (miss < CONFIG.drones.radius * 1.25 && along < bestDistance) { best = d; bestDistance = along }
+    }
+    if (!best) return false
+    best.alive = false
+    best.root.visible = false
+    physics.removeBody(best.body)
+    return true
+  }
+
   animate(frameSeconds: number, rage: boolean): void {
     for (const d of this.drones) {
+      if (!d.alive) continue
       d.rotor.rotation.y += frameSeconds * 24
       // Face along the route (the eye looks down local -Z).
       d.root.rotation.set(0, d.route.dir > 0 ? Math.PI - d.angle : -d.angle, 0)

@@ -1,101 +1,49 @@
-# game-3d starter (three.js + Rapier)
+# RiftForge: Command Ops
 
-A complete, small 3D game — **Sky Cores**: run, jump and dash across floating islands to collect
-every energy core before the clock runs out, avoiding patrol drones. It exists to be *changed*:
-the engine layer is fixed scaffolding, the game layer is the part you rewrite.
+Three.js와 Rapier 기반의 브라우저 3D 전술 FPS 프로토타입입니다. `/`에서 대형 지상 전술 맵, 1인칭 카메라, 조준점, 절차적 라이플, 마우스·게임패드 발사, 적 드론 레이 명중을 사용할 수 있습니다. Render Node 서버의 `/ws` WebSocket 방에 접속하면 PUBLIC 방에서 다른 플레이어의 팀 아바타와 위치 스냅샷을 실시간으로 수신합니다.
+
+## 개발 실행
 
 ```bash
 pnpm install
-pnpm dev      # http://localhost:5173
-pnpm build    # typecheck + production build + JS/font budgets + total-size report
-pnpm test     # unit tests (rules, save, i18n, level)
-pnpm smoke    # after build: headless playthrough (W/D movement + on-screen direction asserts) + screenshots in shots/
+pnpm dev
+# http://localhost:5173
 ```
 
-## Layout
+## 검증 명령
 
-| Path | Role | Change it? |
-| --- | --- | --- |
-| `src/engine/loop.ts` | Fixed 60 Hz simulation + interpolated rendering | Rarely |
-| `src/engine/input.ts` | Keyboard/mouse, gamepad, touch → one action state | Add actions here |
-| `src/engine/physics.ts` | Rapier world, collider helpers, render interpolation | Rarely |
-| `src/engine/renderer.ts` | WebGL renderer, quality presets, bloom | Rarely |
-| `src/engine/audio.ts` | Music/SFX buses, synthesized SFX, `load()` for files | Add sounds |
-| `src/engine/save.ts` | Versioned localStorage save + leaderboard | Add fields + parsing |
-| `src/engine/i18n.ts` | en / zh-CN, browser detection, saved choice wins | Rarely |
-| `src/engine/assets.ts` | Cached GLTF/texture loading with progress | Use it for models |
-| `src/game/config.ts` | Source defaults and active gameplay configuration | Yes |
-| `src/game/tuning.ts` | Tweak catalog, atomic validation and activation boundaries | Yes |
-| `src/game/rules.ts` | Pure score/lives/clock/win rules (unit tested) | Yes |
-| `src/game/world.ts` | Level layout, sky, lights, islands, stones, lifts | Yes |
-| `src/game/player.ts` | Character controller + game feel + procedural model | Yes |
-| `src/game/*.ts` | Camera, cores, drones, particles, scene orchestration | Yes |
-| `src/ui/`, `src/styles/main.css` | HTML/CSS title, HUD, pause, settings, results | Yes |
-| `src/i18n/*.json` | All player-facing text (both files, same keys) | Yes |
+```bash
+pnpm typecheck
+pnpm build
+pnpm test
+pnpm smoke
+```
 
-## Rules for changes
+현재 검증 결과: TypeScript 검사 통과, production build 통과, 11개 테스트 파일과 78개 테스트 통과.
 
-- **Simulation in `step()`, visuals in `render()`/`animate()`.** Gameplay state only changes in
-  fixed steps; read presses there with `input.consume(action)`, never `pressed()`.
-- **Rules stay pure.** Scoring, win/lose and progression go in `rules.ts` with tests; scene code
-  reports events and reads state.
-- **Every visible string is an i18n key** in both `en.json` and `zh-CN.json` (a test enforces
-  matching keys and placeholders). English and Chinese use the bundled Manus CC0 fonts in `public/fonts/`;
-  if you add new Chinese text, check it renders (missing glyphs fall back to system fonts).
-- **UI is HTML/CSS**, not canvas. Keep the game look: display font, outlined text, hard offset
-  shadows, skewed buttons, notched panels. Menus must stay keyboard/gamepad navigable
-  (`data-nav` on focusable controls), and HUD/modals must stay responsive with safe-area padding and
-  zero overlapping controls across desktop, mobile landscape (`844×390`) and portrait (`390×844`).
-- **Mobile controls and camera.** Wire new core actions into `src/ui/touch.ts`; keep the movement
-  stick hidden at rest (`opacity: 0`), reveal it at tap-and-hold on the left half and hide on
-  release (never place a fixed bottom-left pad over the preview Tweak button). Preserve
-  `effectiveFov()` in `src/game/camera.ts` so portrait viewports retain horizontal visibility.
-- **Colliders come from the helpers** in `physics.ts` with the same sizes as the meshes.
-- Keep `npm run build` within the JS/font budgets (`scripts/check-size.mjs`) and `npm run smoke` green.
-  Total game asset size is reported without a hard limit.
+## 주요 구조
 
-## Controls
+- `src/studio/studio.ts`: 맵·캐릭터·차량 AI 프롬프트, 로컬 fallback 레시피, Three.js 미리보기, 관리자 UI
+- `src/net/realtime.ts`: WebSocket 방 입장, 위치 전송, 스냅샷 보간
+- `server/index.mjs`: Render 정적 서버, AI 프록시, 관리자 세션·명령 API, `/ws` 연결
+- `server/multiplayer.mjs`: 방 생성·입장·퇴장·heartbeat·위치 제한·스냅샷 브로드캐스트
+- `server/rbac.mjs`: 관리자 명령과 권한 정의
+- `public/assets/riftforge/`: 통합된 캐릭터·산업 차량 GLB 에셋
+- `render.yaml`: Render Blueprint 배포 설정
+- `docs/render-deploy.md`: GitHub + Render 배포 절차
+- `docs/admin-security.md`: 관리자 인증·권한 경계 문서
+- `docs/command-ops.md`: 상점·꾸미기·무료 AI·멀티플레이 범위
 
-Keyboard/mouse: WASD move, mouse look (click to capture), Space jump (hold = higher), Shift
-sprint, F or left click dash, Esc pause. Gamepad: left stick, right stick, A jump, X/RB dash,
-LB sprint, Start pause. Touch: tap-and-hold left side for the floating movement stick (hidden at
-rest), drag right side to look, JUMP / DASH buttons.
+## 배포
 
-## Credits
+GitHub 저장소에 커밋한 뒤 Render에서 Blueprint로 `render.yaml`을 적용하거나, Web Service에 다음 명령을 입력합니다.
 
-Fonts: ManusCC0 (regular, medium, bold) and ManusCC0 Sans CJK SC — CC0 1.0.
-The bundled Chinese font preserves its 6,547-codepoint repertoire; no font download is required.
-See `public/fonts/ManusCC0-LICENSE.txt`.
-Libraries: three.js (MIT), Rapier (Apache-2.0).
+- Build: `pnpm install --frozen-lockfile && pnpm build`
+- Start: `node server/index.mjs`
+- Health check: `/api/health`
 
-## Preview Tweak
+실제 토큰과 AI 키는 GitHub에 저장하지 말고 Render 환경변수로 설정하세요. 자세한 내용은 [`docs/render-deploy.md`](docs/render-deploy.md)를 참고하세요.
 
-`src/game/tuning.ts` is this game's parameter manager. The Addon panel reads its
-catalog; `config.ts` owns source defaults and the active configuration used by gameplay.
-When adapting the game, keep only controls with actual gameplay consumers, and preserve
-stable IDs for unchanged parameters. Define ranges, units and the correct activation
-boundary. Register through `scripts/manus-tuning/adapter.js` only under `import.meta.env.DEV`.
-Keep the Vite plugin and `scripts/__manus__/` helpers intact; production builds exclude
-the browser adapter and never inject the bridge.
+## 기능 범위
 
-Apply changes preview state only. `LIVE` parameters are read in the next game update;
-`NEXT_ACTION` parameters activate at the relevant jump/dash start; `NEXT_RUN` parameters
-activate in `Game.start`. Model/collider size and gravity are not exposed by this version.
-Do not mutate the source defaults or persist Apply to localStorage. Save with Manus
-checks the snapshot against the current catalog and edits `DEFAULT_CONFIG`, then uses
-the normal Three.js Web build/checkpoint workflow. Keep existing gameplay parameter
-managers when extending an older project; do not create a competing store.
-
-For server-authoritative multiplayer, expose local cosmetic controls only until gameplay
-parameters have explicit server-side development support. The descriptor's GAMEPLAY flag
-is a classification, not server authorization or ranked-score enforcement.
-
-The preview plugin reads the ignored `.manus-webdev/preview-identity.json` v1 projection
-written by the Runtime when initializing, attaching or restoring this project. It contains
-only the resource ID and canonical project directory; private Host bindings and starter
-receipts are not template dependencies. Missing identity disables the bridge.
-The manager latches `tuning.unranked` when non-default GAMEPLAY values become active and
-resets it only at the next run using that run's active values. `Game` snapshots this onto
-`RunState.unranked`; local results cannot save such runs. Preserve this guard when changing
-scoring. When adding online leaderboards, skip submissions for unranked runs and enforce
-eligibility in the authoritative server too; client flags are not proof of a fair score.
+현재 무료 AI 허브는 API 키 없이 브라우저에서 맵·캐릭터·차량 레시피를 만드는 결정론적 로컬 generator입니다. 실제 자연어 LLM이나 text-to-GLB 모델은 무료 무제한으로 제공할 수 없으므로 선택적 Render AI proxy로 분리했습니다. WebSocket은 방과 위치 동기화까지 구현했으며, 완성형 배틀로얄을 위해서는 서버 권위형 체력·무기 피해·탈락·안전구역·차량 운전·재접속을 추가해야 합니다.

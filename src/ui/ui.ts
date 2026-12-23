@@ -5,6 +5,7 @@ import { insertScore, type Locale, type Quality, type SaveData, type SaveStore }
 import { CONFIG } from '../game/config'
 import type { Compass, Hint } from '../game/game'
 import { formatClock, stars, type RunState } from '../game/rules'
+import type { NetworkSnapshot } from '../net/realtime'
 
 export type Screen = 'boot' | 'title' | 'hud' | 'pause' | 'settings' | 'leaderboard' | 'results'
 
@@ -146,6 +147,44 @@ export class Ui {
       this.set('distance', this.i18n.t('hud.nearest', { m: Math.round(compass.distance) }))
       compassEl.dataset.rise = compass.rise > 2 ? 'up' : compass.rise < -2 ? 'down' : ''
     }
+  }
+
+  updateNetwork(snapshot: NetworkSnapshot): void {
+    const panel = this.q<HTMLElement>('.battle-panel')
+    panel.querySelector<HTMLElement>('[data-battle="zone"]')!.textContent = `안전구역 ${Math.round(snapshot.safeZone.radius)}m`
+    panel.querySelector<HTMLElement>('[data-battle="alive"]')!.textContent = `생존 ${snapshot.alivePlayers.length}`
+    panel.querySelector<HTMLElement>('[data-battle="players"]')!.innerHTML = snapshot.alivePlayers.map(player => `<li><span class="team-${player.team}">${escapeHtml(player.name)}</span><b>${Math.max(0, Math.round(player.health))}</b></li>`).join('') || '<li>생존자 없음</li>'
+    panel.querySelector<HTMLElement>('[data-battle="log"]')!.innerHTML = snapshot.killLog.slice(-5).reverse().map(entry => `<li>${escapeHtml(entry.victim)} <small>처치: ${escapeHtml(entry.by)}</small></li>`).join('') || '<li>아직 사망자 없음</li>'
+  }
+
+  showMissionBriefing(): void {
+    const briefing = this.q<HTMLElement>('.mission-briefing')
+    briefing.innerHTML = '<b>작전 프롤로그 · 가상 전선</b><span>전투기 편대가 가상 작전지역에 진입해 신호 정보를 수집하던 중 피아 식별 오류로 교전이 발생했습니다.</span><span>기체가 추락했습니다. 이제 지상에서 정보를 회수하고 안전구역 안에서 생존하세요.</span>'
+    briefing.classList.add('show')
+    window.setTimeout(() => briefing.classList.remove('show'), 8500)
+  }
+
+  showIntroTrailer(onFinished: () => void): void {
+    const overlay = document.createElement('div')
+    overlay.className = 'intro-trailer'
+    overlay.innerHTML = '<video autoplay playsinline preload="auto" src="/assets/intro-trailer.mp4"></video><div class="intro-trailer-copy"><b>RIFTFORGE: COMMAND OPS</b><span>가상 전선 · 추락 이후 생존 작전</span></div><div class="intro-trailer-actions"><button type="button" data-trailer-sound>소리 켜기</button><button type="button" data-trailer-skip>건너뛰기</button></div>'
+    const video = overlay.querySelector<HTMLVideoElement>('video')!
+    const finish = () => {
+      localStorage.setItem('riftforge_intro_seen', '1')
+      overlay.remove()
+      onFinished()
+    }
+    overlay.querySelector('[data-trailer-skip]')!.addEventListener('click', finish)
+    overlay.querySelector('[data-trailer-sound]')!.addEventListener('click', event => {
+      video.muted = !video.muted
+      ;(event.currentTarget as HTMLButtonElement).textContent = video.muted ? '소리 켜기' : '소리 끄기'
+      if (!video.paused) return
+      void video.play().catch(() => undefined)
+    })
+    video.addEventListener('ended', finish, { once: true })
+    video.addEventListener('error', finish, { once: true })
+    this.root.append(overlay)
+    void video.play().catch(() => undefined)
   }
 
   popup(text: string, at: { x: number; y: number }, kind: 'score' | 'hurt'): void {
@@ -473,6 +512,7 @@ export class Ui {
 
 <section class="screen screen-hud" data-screen="hud">
   <div class="hurt-vignette"></div>
+  <div class="fps-crosshair" aria-hidden="true">+</div>
   <div class="popups"></div>
   <div class="hud-top-left">
     <div class="hud-panel hud-cores"><span class="hud-core-icon">${ICON.core}</span><b data-slot="cores"></b></div>
@@ -486,6 +526,13 @@ export class Ui {
     <div class="hud-cells">${`<span class="hud-cell">${ICON.cell}</span>`.repeat(CONFIG.run.lives)}</div>
     <button class="hud-pause" data-action="pause" data-i18n-label="touch.pause">${ICON.pause}</button>
   </div>
+  <aside class="battle-panel" aria-live="polite">
+    <div class="battle-summary"><b data-battle="zone">안전구역 112m</b><b data-battle="alive">생존 0</b></div>
+    <h3>생존자</h3><ul data-battle="players"></ul>
+    <h3>사망 로그</h3><ul data-battle="log"></ul>
+    <small>E: 차량 탑승/하차 · WASD: 이동/운전</small>
+  </aside>
+  <div class="mission-briefing" aria-live="assertive"></div>
   <div class="hud-combo"><b data-slot="combo"></b><span data-i18n="hud.combo"></span><div class="hud-combo-bar"><i></i></div></div>
   <div class="banner"></div>
   <div class="hint"><span></span></div>
@@ -572,4 +619,8 @@ export class Ui {
   </div>
 </section>`
   }
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] ?? char))
 }

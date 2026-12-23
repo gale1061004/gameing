@@ -18,6 +18,7 @@ export function effectiveFov(baseFov: number, aspect: number): number {
  */
 export class FollowCamera {
   readonly camera = new THREE.PerspectiveCamera(C.fov, 1, 0.1, 500)
+  firstPerson = false
   yaw = 0
   pitch = 0.42
   private distance: number = C.distance
@@ -47,7 +48,7 @@ export class FollowCamera {
     this.yaw -= look.x
     this.pitch = THREE.MathUtils.clamp(this.pitch + look.y, C.minPitch, C.maxPitch)
 
-    const aim = target.clone().add(new THREE.Vector3(0, C.height * 0.45, 0))
+    const aim = target.clone().add(new THREE.Vector3(0, this.firstPerson ? 1.35 : C.height * 0.45, 0))
     if (snap) this.focus.copy(aim)
     else {
       // Follow horizontally a bit tighter than vertically so jumps don't bounce the whole view.
@@ -59,8 +60,8 @@ export class FollowCamera {
     }
 
     const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch))
-    let wanted: number = C.distance
-    const hit = this.physics.world.castRay(new RAPIER.Ray(this.focus, dir), C.distance, true, undefined, undefined, this.exclude)
+    let wanted: number = this.firstPerson ? 0 : C.distance
+    const hit = this.firstPerson ? null : this.physics.world.castRay(new RAPIER.Ray(this.focus, dir), C.distance, true, undefined, undefined, this.exclude)
     if (hit) wanted = Math.max(1.2, hit.timeOfImpact - 0.35)
     // Pull in instantly when blocked, ease back out when clear.
     this.distance = wanted < this.distance || snap ? wanted : THREE.MathUtils.damp(this.distance, wanted, 4, frameSeconds)

@@ -5,6 +5,9 @@ import { Input } from './engine/input'
 import { GameLoop } from './engine/loop'
 import { SAVE_KEY, SaveStore, type SaveData } from './engine/save'
 import type { Game } from './game/game'
+import { Studio } from './studio/studio'
+import { Operations } from './ops/ops'
+import { RealtimeClient } from './net/realtime'
 import { TouchControls } from './ui/touch'
 import { Ui } from './ui/ui'
 
@@ -17,6 +20,8 @@ async function boot(): Promise<void> {
   const input = new Input(canvas)
   const audio = new Audio()
   let game: Game | undefined
+  let realtime: RealtimeClient | undefined
+  let inVehicle = false
   let lockLostAt = 0
 
   const applySettings = (d: SaveData) => {
@@ -31,7 +36,10 @@ async function boot(): Promise<void> {
     audio.unlock()
     audio.startMusic()
     game.start(tutorial)
+    inVehicle = false
+    realtime?.connect('PUBLIC', save.data.playerName)
     ui.show('hud')
+    ui.showMissionBriefing()
     loop.resetAccumulator()
     input.lockPointer()
   }
@@ -55,6 +63,8 @@ async function boot(): Promise<void> {
     resume,
     quit: () => {
       game?.toTitle()
+      inVehicle = false
+      realtime?.close()
       ui.show('title')
       input.unlockPointer()
     },
@@ -66,6 +76,8 @@ async function boot(): Promise<void> {
       if (qualityChanged) game?.setQuality(save.data.quality)
     },
   })
+  const studio = new Studio()
+  const operations = new Operations()
   ui.show('boot')
   applySettings(save.data)
 
@@ -91,6 +103,7 @@ async function boot(): Promise<void> {
     popup: (text, at, kind) => ui.popup(text, at, kind),
     hurt: () => ui.hurt(),
     hint: hint => ui.hint(hint),
+    fire: () => realtime?.fire(),
     tutorialDone: () => save.update({ tutorialDone: true }),
     end: run => {
       input.unlockPointer()
@@ -105,6 +118,12 @@ async function boot(): Promise<void> {
     await registerGameTuning(tuning)
   }
   const g = game
+  realtime = new RealtimeClient({
+    snapshot: snapshot => { g.applyNetworkSnapshot(snapshot); ui.updateNetwork(snapshot) },
+    status: status => console.info(`[RiftForge multiplayer] ${status}`),
+  })
+  g.applyLoadout(operations.getLoadout())
+  window.addEventListener('riftforge:loadout', event => g.applyLoadout((event as CustomEvent<{ characterUrl: string; vehicleUrl: string }>).detail))
 
   const loop = new GameLoop({
     beforeFrame: frameSeconds => input.update(frameSeconds),
@@ -117,6 +136,15 @@ async function boot(): Promise<void> {
       ui.frame(frameSeconds)
       loop.paused = g.mode === 'paused'
       g.render(alpha, frameSeconds)
+      if (g.mode === 'playing') {
+        if (input.consume('interact')) {
+          inVehicle = !inVehicle
+          if (inVehicle) realtime?.enterVehicle()
+          else realtime?.exitVehicle()
+        }
+        if (inVehicle) realtime?.vehicleInput(input.move.y, input.move.x)
+        realtime?.sendPose(g.networkPose())
+      }
       if (g.mode === 'playing' || g.mode === 'ended') ui.updateHud(g.run, g.compass())
     },
   })
@@ -138,7 +166,14 @@ async function boot(): Promise<void> {
   })
   new TouchControls(document.getElementById('ui')!, input, () => g.mode === 'playing')
 
-  window.setTimeout(() => ui.show('title'), 250)
+  window.setTimeout(() => {
+    const showTitle = () => {
+      ui.show('title')
+      if (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/')) studio.open('admin')
+    }
+    if (safeGet('riftforge_intro_seen') === null) ui.showIntroTrailer(showTitle)
+    else showTitle()
+  }, 250)
   // Debug/test hook (read-only use): smoke tests inspect run state through it.
   ;(window as unknown as { __game: unknown }).__game = { game: g, ui, input, save }
 }
