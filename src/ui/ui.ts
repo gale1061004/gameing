@@ -6,6 +6,7 @@ import { CONFIG } from '../game/config'
 import type { Compass, Hint } from '../game/game'
 import { formatClock, stars, type RunState } from '../game/rules'
 import type { NetworkSnapshot } from '../net/realtime'
+import { startInteractiveIntro } from './interactive-intro'
 
 export type Screen = 'boot' | 'title' | 'hud' | 'pause' | 'settings' | 'leaderboard' | 'results'
 
@@ -164,28 +165,7 @@ export class Ui {
     window.setTimeout(() => briefing.classList.remove('show'), 8500)
   }
 
-  showIntroTrailer(onFinished: () => void): void {
-    const overlay = document.createElement('div')
-    overlay.className = 'intro-trailer'
-    overlay.innerHTML = '<video autoplay playsinline preload="auto" src="/assets/intro-trailer.mp4"></video><div class="intro-trailer-copy"><b>RIFTFORGE: COMMAND OPS</b><span>가상 전선 · 추락 이후 생존 작전</span></div><div class="intro-trailer-actions"><button type="button" data-trailer-sound>소리 켜기</button><button type="button" data-trailer-skip>건너뛰기</button></div>'
-    const video = overlay.querySelector<HTMLVideoElement>('video')!
-    const finish = () => {
-      localStorage.setItem('riftforge_intro_seen', '1')
-      overlay.remove()
-      onFinished()
-    }
-    overlay.querySelector('[data-trailer-skip]')!.addEventListener('click', finish)
-    overlay.querySelector('[data-trailer-sound]')!.addEventListener('click', event => {
-      video.muted = !video.muted
-      ;(event.currentTarget as HTMLButtonElement).textContent = video.muted ? '소리 켜기' : '소리 끄기'
-      if (!video.paused) return
-      void video.play().catch(() => undefined)
-    })
-    video.addEventListener('ended', finish, { once: true })
-    video.addEventListener('error', finish, { once: true })
-    this.root.append(overlay)
-    void video.play().catch(() => undefined)
-  }
+  showIntroTrailer(onFinished: () => void): void { startInteractiveIntro(this.root, onFinished) }
 
   popup(text: string, at: { x: number; y: number }, kind: 'score' | 'hurt'): void {
     const el = document.createElement('div')
