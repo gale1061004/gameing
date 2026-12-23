@@ -5,10 +5,14 @@
 ## 현재 상태
 
 - Render 워크스페이스: `My Workspace` (`tea-dclmocjl550s73b84i0g`)
-- Render 서비스 목록: 없음
-- 따라서 현재 계정에는 RiftForge를 빌드·실행 중인 Render Web Service가 없습니다.
-- 현재 Git 원격은 Manus Artifact 원격이며 GitHub 저장소 원격은 연결되어 있지 않습니다.
-- 이 상태에서는 실제 Render 업로드나 배포 트리거를 완료했다고 주장할 수 없습니다.
+- Render 서비스: `riftforge-command-ops`
+- 서비스 ID: `srv-dcln7ds0916s739rjm80`
+- 공개 URL: https://riftforge-command-ops.onrender.com
+- GitHub 저장소: `gale1061004/gameing`
+- 배포 브랜치: `riftforge-command-ops`
+- 플랜·리전: Free · Singapore
+- 자동 배포: 활성화
+- 헬스체크 확인: `https://riftforge-command-ops.onrender.com/api/health` → `{"ok":true}`
 
 ## 구현된 배포 대상
 
@@ -23,12 +27,12 @@
 
 서버 권위형 안전구역, 체력·hitscan 피해, 사망 로그·생존자 목록, 차량 탑승·운전 메시지가 포함되어 있습니다.
 
-## 실제 Render 게시 순서
+## 수동 배포 및 운영 절차
 
-1. GitHub에서 새 저장소를 만들고 `/home/ubuntu/riftforge`의 전체 파일을 업로드합니다.
-2. Render Dashboard에서 **New → Web Service**를 선택하고 해당 GitHub 저장소를 연결합니다.
-3. Blueprint를 사용하는 경우 저장소 루트의 `render.yaml`을 선택합니다. 수동 설정이라면 Build Command는 `pnpm install --frozen-lockfile && pnpm build`, Start Command는 `node server/index.mjs`로 입력합니다.
-4. 배포가 끝나면 `https://<render-host>/api/health`와 `wss://<render-host>/ws`를 확인합니다. 같은 호스트에서 실행되는 클라이언트는 별도 `VITE_MULTIPLAYER_URL` 없이 `/ws`를 자동 사용합니다.
-5. Render 서비스가 생성된 뒤에는 서비스 ID를 기준으로 최근 deploy, 로그, health, 두 클라이언트 방 입장과 위치 동기화를 확인합니다.
+1. GitHub `riftforge-command-ops` 브랜치에 push하면 자동 배포가 시작됩니다.
+2. 수동으로 확인하려면 [Render Dashboard](https://dashboard.render.com/web/srv-dcln7ds0916s739rjm80)의 **Manual Deploy → Deploy latest commit**을 선택합니다. 현재 자동 배포가 켜져 있으므로 일반적으로 수동 트리거는 필요하지 않습니다.
+3. Build Command는 `pnpm install --frozen-lockfile && pnpm build`, Start Command는 `node server/index.mjs`, Health Check Path는 `/api/health`입니다.
+4. 배포 후 `https://riftforge-command-ops.onrender.com/api/health`와 `wss://riftforge-command-ops.onrender.com/ws`를 확인합니다. 같은 호스트에서 실행되는 클라이언트는 별도 `VITE_MULTIPLAYER_URL` 없이 `/ws`를 자동 사용합니다.
+5. 첫 배포 실패 시 Render Dashboard의 **Events**와 **Logs**에서 `build_ended`, `deploy_ended`, `server_failed` 이벤트를 확인합니다.
 
-GitHub 저장소 URL이나 연결 권한이 제공되기 전에는 이 환경에서 GitHub 업로드와 Render 서비스 생성을 가장하지 않습니다.
+현재 Render Web Service 생성과 첫 배포 요청은 완료되었습니다. 초기 deploy가 `build_in_progress`인 동안에도 `/api/health`는 정상 응답하는 것을 확인했습니다.
