@@ -1,6 +1,12 @@
 
-.intro-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
-.intro-scanlines { position:absolute; inset:0; z-index:1; pointer-events:none; opacity:.13; background:repeating-linear-gradient(0deg,transparent 0,transparent 3px,rgba(126,249,255,.18) 4px); mix-blend-mode:screen; }
-.intro-interactive .intro-trailer-copy { z-index:3; }
-.intro-interactive .intro-trailer-actions { z-index:4; }
-.intro-hint { position:absolute; z-index:3; right:clamp(16px,4vw,60px); top:clamp(18px,5vh,60px); color:rgba(255,247,232,.62); font-size:11px; letter-spacing:.08em; }
+.hud-wave { position:absolute; top:14px; left:50%; transform:translateX(-50%); min-width:170px; padding:7px 18px 8px; text-align:center; background:rgba(10,14,17,.78); border-top:2px solid var(--gold); border-bottom:1px solid rgba(255,211,92,.34); font-family:monospace; }
+.hud-wave b { display:block; color:var(--gold); letter-spacing:.12em; font-size:14px; }
+.hud-wave span { color:rgba(255,247,232,.62); font-size:9px; letter-spacing:.16em; }
+.hud-vitals { position:absolute; left:22px; bottom:24px; width:300px; font-family:monospace; text-shadow:0 2px 4px #000; }
+.vital-shield,.vital-health { position:relative; display:flex; align-items:center; gap:5px; height:24px; margin-top:3px; }
+.vital-shield b,.vital-health b { width:40px; font-size:21px; font-style:italic; }
+.vital-shield span,.vital-health span { width:4px; height:20px; margin-right:2px; transform:skewX(-18deg); }
+.vital-shield span { background:#4cb8d6; } .vital-health span { background:#ef5140; }
+.vital-shield i,.vital-health i { display:block; width:42px; height:9px; transform:skewX(-18deg); background:rgba(255,255,255,.18); }
+.vital-shield i { background:#38a9c9; } .vital-health i { background:#d84a3f; }
+@media (max-width:650px) { .hud-vitals { left:12px; bottom:14px; transform:scale(.8); transform-origin:left bottom; } .hud-wave { top:8px; } }

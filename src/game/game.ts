@@ -375,12 +375,24 @@ export class Game {
     barrel.position.z = -.68
     const sight = new THREE.Mesh(new THREE.BoxGeometry(.06, .08, .16), accent)
     sight.position.set(0, .14, -.2)
+    const sleeve = new THREE.MeshStandardMaterial({ color: '#3a3028', roughness: .92 })
+    const glove = new THREE.MeshStandardMaterial({ color: '#9a7655', roughness: .82 })
+    const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .42, 5, 8), sleeve)
+    leftArm.rotation.set(-.72, .18, -.55)
+    leftArm.position.set(-.16, -.18, -.42)
+    const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(.1, .46, 5, 8), sleeve)
+    rightArm.rotation.set(-.78, -.12, .48)
+    rightArm.position.set(.22, -.22, -.38)
+    const leftGlove = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), glove)
+    leftGlove.position.set(-.07, -.19, -.7)
+    const rightGlove = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), glove)
+    rightGlove.position.set(.16, -.22, -.62)
     const flash = new THREE.Mesh(new THREE.ConeGeometry(.16, .42, 8), new THREE.MeshBasicMaterial({ color: '#ffd35c', transparent: true }))
     flash.name = 'muzzle-flash'
     flash.rotation.x = -Math.PI / 2
     flash.position.z = -1.02
     flash.visible = false
-    rifle.add(body, barrel, sight, flash)
+    rifle.add(leftArm, rightArm, leftGlove, rightGlove, body, barrel, sight, flash)
     rifle.userData.recoil = 0
     rifle.userData.flash = 0
     return rifle

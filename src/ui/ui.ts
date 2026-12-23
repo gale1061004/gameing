@@ -498,6 +498,7 @@ export class Ui {
     <div class="hud-panel hud-cores"><span class="hud-core-icon">${ICON.core}</span><b data-slot="cores"></b></div>
     <div class="hud-score"><span data-i18n="hud.score"></span><b data-slot="score"></b></div>
   </div>
+  <div class="hud-wave"><b>WAVE 1/8</b><span>작전지역 확보</span></div>
   <div class="hud-top-center">
     <div class="hud-clock"><b data-slot="clock"></b></div>
     <div class="hud-compass"><span class="hud-compass-arrow">${ICON.arrow}</span><b data-slot="distance"></b></div>
@@ -512,6 +513,10 @@ export class Ui {
     <h3>사망 로그</h3><ul data-battle="log"></ul>
     <small>E: 차량 탑승/하차 · WASD: 이동/운전</small>
   </aside>
+  <div class="hud-vitals">
+    <div class="vital-shield"><b>150</b><span></span><i></i><i></i><i></i><i></i></div>
+    <div class="vital-health"><b>100</b><span></span><i></i><i></i><i></i><i></i></div>
+  </div>
   <div class="mission-briefing" aria-live="assertive"></div>
   <div class="hud-combo"><b data-slot="combo"></b><span data-i18n="hud.combo"></span><div class="hud-combo-bar"><i></i></div></div>
   <div class="banner"></div>

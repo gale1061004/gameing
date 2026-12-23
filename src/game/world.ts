@@ -117,12 +117,12 @@ export class World {
 
   constructor(private readonly physics: Physics, shadowMapSize: number) {
     const random = rng(1337)
-    this.scene.background = PALETTE.horizon.clone()
-    this.scene.fog = new THREE.Fog(PALETTE.horizon, 45, 150)
+    this.scene.background = new THREE.Color('#d9c3b5')
+    this.scene.fog = new THREE.Fog(new THREE.Color('#d9c3b5'), 72, 210)
 
     this.scene.add(this.makeSky())
     this.scene.add(new THREE.HemisphereLight('#cfe8ff', '#6b5242', 1.0))
-    this.sun = new THREE.DirectionalLight('#fff0d8', 2.1)
+    this.sun = new THREE.DirectionalLight('#ffe1bd', 3.2)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(shadowMapSize, shadowMapSize)
     const cam = this.sun.shadow.camera
@@ -165,7 +165,7 @@ export class World {
   }
 
   private addTacticalMap(random: () => number): void {
-    const groundMat = new THREE.MeshStandardMaterial({ color: '#263440', roughness: .94, metalness: .08 })
+    const groundMat = new THREE.MeshStandardMaterial({ color: '#5a514b', roughness: .94, metalness: .08 })
     const roadMat = new THREE.MeshStandardMaterial({ color: '#111923', roughness: .88, metalness: .12 })
     const coverMat = new THREE.MeshStandardMaterial({ color: '#52646b', roughness: .78, metalness: .15 })
     const ground = new THREE.Mesh(new THREE.BoxGeometry(240, .6, 240), groundMat)
@@ -179,6 +179,14 @@ export class World {
     const crossRoad = new THREE.Mesh(new THREE.BoxGeometry(240, .028, 16), roadMat)
     crossRoad.position.y = .025
     this.scene.add(crossRoad)
+    this.addContainerYard()
+    this.addPortCranes()
+    const lane = new THREE.MeshStandardMaterial({ color: '#e0b55b', roughness: .7, emissive: '#4e2d12', emissiveIntensity: .12 })
+    for (let z = -105; z <= 105; z += 14) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(.18, .035, 5), lane)
+      stripe.position.set(0, .06, z)
+      this.scene.add(stripe)
+    }
     for (let i = 0; i < 34; i += 1) {
       const x = (random() - .5) * 190
       const z = (random() - .5) * 190
@@ -208,6 +216,61 @@ export class World {
       this.scene.add(light)
     }
     for (let i = 0; i < 32; i += 1) this.coreSpots.push(new THREE.Vector3((random() - .5) * 180, 1.1, (random() - .5) * 180))
+  }
+
+  private addContainerYard(): void {
+    const colors = ['#8f3f2f', '#a84f32', '#2f5d6d', '#4e6870', '#b4763f']
+    const positions = [
+      [-82, -38, 0], [-74, -38, 0], [-66, -38, 0], [-82, -28, 0], [-74, -28, 0],
+      [54, 32, Math.PI / 2], [54, 42, Math.PI / 2], [64, 32, Math.PI / 2], [64, 42, Math.PI / 2],
+      [-38, 72, 0], [-28, 72, 0], [-18, 72, 0], [-38, 82, 0], [-28, 82, 0],
+    ] as const
+    positions.forEach(([x, z, rotation], i) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(8, 2.6, 2.6), new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: .78, metalness: .18 }))
+      mesh.position.set(x, 1.3, z)
+      mesh.rotation.y = rotation
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      this.scene.add(mesh)
+      this.physics.addStaticBox(mesh.position, new THREE.Vector3(rotation ? 1.3 : 4, 1.3, rotation ? 4 : 1.3), mesh.quaternion)
+      for (let seam = -2; seam <= 2; seam++) {
+        const line = new THREE.Mesh(new THREE.BoxGeometry(.025, 2.25, 2.62), new THREE.MeshBasicMaterial({ color: '#261c1b', transparent: true, opacity: .42 }))
+        line.position.set(seam * 1.45, 0, 0)
+        mesh.add(line)
+      }
+    })
+  }
+
+  private addPortCranes(): void {
+    const steel = new THREE.MeshStandardMaterial({ color: '#363b3a', roughness: .64, metalness: .72 })
+    const hazard = new THREE.MeshStandardMaterial({ color: '#b56a32', roughness: .7, metalness: .34 })
+    for (const [x, z] of [[-48, -58], [12, -58], [72, 4]]) {
+      const crane = new THREE.Group()
+      crane.position.set(x, 0, z)
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(1.15, 15, 1.15), steel)
+        leg.position.set(side * 5.2, 7.5, 0)
+        leg.castShadow = true
+        crane.add(leg)
+        const wheel = new THREE.Mesh(new THREE.BoxGeometry(2.2, .45, 1.1), hazard)
+        wheel.position.set(side * 5.2, .35, 0)
+        crane.add(wheel)
+      }
+      const top = new THREE.Mesh(new THREE.BoxGeometry(12, 1.1, 1.15), hazard)
+      top.position.y = 15
+      top.castShadow = true
+      crane.add(top)
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 22), steel)
+      rail.position.set(0, 11, 0)
+      crane.add(rail)
+      const cable = new THREE.Mesh(new THREE.BoxGeometry(.08, 8, .08), new THREE.MeshBasicMaterial({ color: '#171b1b' }))
+      cable.position.set(0, 7, 0)
+      crane.add(cable)
+      const spreader = new THREE.Mesh(new THREE.BoxGeometry(4.6, .18, 1.1), hazard)
+      spreader.position.set(0, 3, 0)
+      crane.add(spreader)
+      this.scene.add(crane)
+    }
   }
 
   applyVehicleModel(url: string): void {
