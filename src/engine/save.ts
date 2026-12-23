@@ -3,7 +3,7 @@
  * it is easy to migrate. Corrupt or foreign data falls back to defaults instead of crashing.
  */
 export type Locale = 'en' | 'zh-CN'
-export type Quality = 'low' | 'medium' | 'high'
+export type Quality = 'desktop' | 'mobile' | 'high'
 
 export type ScoreEntry = { name: string; score: number; seconds: number; at: number }
 
@@ -67,7 +67,9 @@ export function parseSave(raw: string | null): SaveData {
     muted: data.muted === true,
     sensitivity: typeof data.sensitivity === 'number' && data.sensitivity >= 0.2 && data.sensitivity <= 3 ? data.sensitivity : base.sensitivity,
     invertY: data.invertY === true,
-    quality: data.quality === 'low' || data.quality === 'medium' || data.quality === 'high' ? data.quality : base.quality,
+    // low/medium are retired. Keep high as a legacy high-fidelity value; the boot
+    // profile is overwritten with desktop/mobile for the current device.
+    quality: data.quality === 'mobile' || data.quality === 'desktop' || data.quality === 'high' ? data.quality : 'high',
     reducedMotion: data.reducedMotion === true,
     tutorialDone: data.tutorialDone === true,
     playerName: typeof data.playerName === 'string' && data.playerName.trim() ? data.playerName.trim().slice(0, 16) : base.playerName,

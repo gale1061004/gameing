@@ -135,6 +135,13 @@ export class World {
     this.scene.add(this.sun, this.sun.target)
 
     this.addTacticalMap(random)
+    // Generated PBR assets sit on top of the deterministic gameplay layout. The
+    // procedural colliders remain authoritative, so a failed asset request never
+    // blocks the match from starting.
+    this.loadPortAsset('/assets/riftforge/port_container_pbr.glb', new THREE.Vector3(-82, 0, -38), 2.6)
+    this.loadPortAsset('/assets/riftforge/port_container_pbr.glb', new THREE.Vector3(54, 0, 32), 2.6, Math.PI / 2)
+    this.loadPortAsset('/assets/riftforge/port_sts_crane_pbr.glb', new THREE.Vector3(-48, 0, -58), 22)
+    this.loadPortAsset('/assets/riftforge/port_sts_crane_pbr.glb', new THREE.Vector3(12, 0, -58), 22)
     this.addClouds(random)
 
     for (const center of [[-48, -42], [46, -28], [-38, 48], [52, 40]]) this.droneRoutes.push({ center: new THREE.Vector3(center[0], 1.4, center[1]), radius: 12, phase: random() * Math.PI * 2, dir: random() > 0.5 ? 1 : -1 })
@@ -282,6 +289,30 @@ export class World {
       this.vehicle.rotation.y = Math.PI * .65
       this.vehicle.traverse(object => { if (object instanceof THREE.Mesh) { object.castShadow = true; object.receiveShadow = true } })
       this.scene.add(this.vehicle)
+    })
+  }
+
+  /** Load a real PBR port prop while keeping the procedural collision layout stable. */
+  private loadPortAsset(url: string, position: THREE.Vector3, targetHeight: number, rotationY = 0): void {
+    this.loader.load(url, gltf => {
+      const asset = gltf.scene
+      const bounds = new THREE.Box3().setFromObject(asset)
+      const size = bounds.getSize(new THREE.Vector3())
+      if (size.y > 0.01) asset.scale.setScalar(targetHeight / size.y)
+      asset.position.copy(position)
+      asset.rotation.y = rotationY
+      const fitted = new THREE.Box3().setFromObject(asset)
+      asset.position.y -= fitted.min.y
+      asset.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+          object.castShadow = true
+          object.receiveShadow = true
+          object.frustumCulled = true
+        }
+      })
+      this.scene.add(asset)
+    }, undefined, error => {
+      console.warn(`[RiftForge] optional port asset unavailable: ${url}`, error)
     })
   }
 

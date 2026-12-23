@@ -1,7 +1,7 @@
 import type { Audio } from '../engine/audio'
 import type { I18n } from '../engine/i18n'
 import type { Input } from '../engine/input'
-import { insertScore, type Locale, type Quality, type SaveData, type SaveStore } from '../engine/save'
+import { insertScore, type Locale, type SaveData, type SaveStore } from '../engine/save'
 import { CONFIG } from '../game/config'
 import type { Compass, Hint } from '../game/game'
 import { formatClock, stars, type RunState } from '../game/rules'
@@ -296,7 +296,7 @@ export class Ui {
       t.querySelector('span')!.setAttribute('data-i18n', on ? 'settings.on' : 'settings.off')
     }
     for (const b of this.qa<HTMLButtonElement>('.seg button')) {
-      const key = b.parentElement!.dataset.setting as 'quality' | 'locale'
+      const key = b.parentElement!.dataset.setting as 'locale'
       const current = key === 'locale' ? this.i18n.locale : d.quality
       b.setAttribute('aria-pressed', String(b.dataset.value === current))
     }
@@ -319,7 +319,6 @@ export class Ui {
     }
     if (target.matches('.seg button')) {
       const key = target.parentElement!.dataset.setting
-      if (key === 'quality') this.actions.settings({ quality: target.dataset.value as Quality })
       if (key === 'locale') this.actions.settings({ locale: target.dataset.value as Locale })
       this.refreshSettings()
       this.audio.play('ui')
@@ -555,9 +554,7 @@ export class Ui {
         ${toggle('invertY', 'settings.invertY')}
       </fieldset>
       <fieldset><legend data-i18n="settings.display"></legend>
-        <div class="row"><span data-i18n="settings.quality"></span><div class="seg" data-setting="quality">
-          <button data-nav data-value="low" data-i18n="settings.quality.low"></button><button data-nav data-value="medium" data-i18n="settings.quality.medium"></button><button data-nav data-value="high" data-i18n="settings.quality.high"></button>
-        </div></div>
+        <div class="row"><span data-i18n="settings.quality"></span><strong class="quality-badge">AUTO · HIGH FIDELITY</strong></div>
         ${toggle('reducedMotion', 'settings.reducedMotion')}
         <div class="row"><span data-i18n="settings.language"></span><div class="seg" data-setting="locale">
           <button data-nav data-value="en" lang="en">English</button><button data-nav data-value="zh-CN" lang="zh-CN">简体中文</button>

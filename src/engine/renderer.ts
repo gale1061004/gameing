@@ -7,17 +7,16 @@ import type { Quality } from './save'
 
 type Preset = { pixelRatio: number; shadows: boolean; shadowMap: number; bloom: boolean; antialias: boolean }
 export const QUALITY_PRESETS: Record<Quality, Preset> = {
-  low: { pixelRatio: 1, shadows: false, shadowMap: 512, bloom: false, antialias: false },
-  medium: { pixelRatio: 1.5, shadows: true, shadowMap: 1024, bloom: false, antialias: true },
+  desktop: { pixelRatio: 2, shadows: true, shadowMap: 2048, bloom: true, antialias: true },
+  // Mobile keeps PBR, shadows and bloom; only render target and shadow atlas are bounded.
+  mobile: { pixelRatio: 1.75, shadows: true, shadowMap: 1536, bloom: true, antialias: true },
   high: { pixelRatio: 2, shadows: true, shadowMap: 2048, bloom: true, antialias: true },
 }
 
-/** Pick a starting quality from device hints; the player can override it in Settings. */
+/** Pick a high-fidelity device profile. There is deliberately no low-quality mode. */
 export function suggestQuality(): Quality {
   const coarse = matchMedia('(pointer: coarse)').matches
-  const cores = navigator.hardwareConcurrency ?? 4
-  if (coarse || cores <= 4) return 'medium'
-  return 'high'
+  return coarse ? 'mobile' : 'desktop'
 }
 
 /**

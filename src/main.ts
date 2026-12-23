@@ -93,10 +93,10 @@ async function boot(): Promise<void> {
     track(document.fonts.ready),
   ])
   await physics.initPhysics()
-  if (firstRun) {
-    save.update({ quality: suggestQuality() })
-    ui.refreshSettings()
-  }
+  // Quality is not a manual low/medium/high choice: every boot selects the
+  // high-fidelity profile appropriate to the current input device.
+  save.update({ quality: suggestQuality() })
+  if (firstRun) ui.refreshSettings()
 
   const renderer = new Renderer(canvas, save.data.quality)
   game = new Game(renderer, input, audio, {
