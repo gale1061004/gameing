@@ -20,7 +20,7 @@ function roomCode(value) {
   return code || 'PUBLIC'
 }
 function makeRoom(code) {
-  const room = { code, players: new Map(), revision: 0, createdAt: Date.now(), zone: { cx: 0, cz: 0, radius: START_ZONE_RADIUS, startedAt: Date.now() }, killLog: [] }
+  const room = { code, players: new Map(), revision: 0, createdAt: Date.now(), zone: { cx: 0, cz: 0, radius: START_ZONE_RADIUS, startedAt: Date.now() }, killLog: [], dirty: false, lastZoneBroadcastAt: 0 }
   rooms.set(code, room)
   return room
 }
@@ -44,13 +44,18 @@ function snapshot(room) {
   }
 }
 function send(socket, payload) { if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload)) }
-function broadcast(room) { const value = snapshot(room); for (const player of room.players.values()) send(player.socket, value) }
+function broadcast(room) {
+  const value = snapshot(room)
+  for (const player of room.players.values()) send(player.socket, value)
+  room.dirty = false
+}
 function remove(socket) {
   const room = socket.riftRoom
   if (!room) return
   room.players.delete(socket.riftPlayerId)
   socket.riftRoom = undefined
   room.revision += 1
+  room.dirty = true
   broadcast(room)
   if (!room.players.size && room.code !== 'PUBLIC') rooms.delete(room.code)
 }
@@ -81,6 +86,7 @@ function kill(room, victim, by = '안전구역') {
   room.killLog.push({ id: randomUUID(), victim: victim.name, victimId: victim.id, by, at: Date.now() })
   room.killLog = room.killLog.slice(-30)
   room.revision += 1
+  room.dirty = true
 }
 function updateZone(room, now) {
   const elapsed = Math.max(0, now - room.zone.startedAt)
@@ -92,6 +98,7 @@ function updateZone(room, now) {
     if (outside && now - player.lastZoneAt >= 1000) {
       player.health = Math.max(0, player.health - 8)
       player.lastZoneAt = now
+      room.dirty = true
       if (player.health <= 0) kill(room, player)
     }
   }
@@ -113,6 +120,7 @@ function handleMessage(socket, raw) {
     socket.riftRoom = room
     socket.riftPlayerId = playerId
     room.revision += 1
+    room.dirty = true
     send(socket, { type: 'welcome', protocol: MULTIPLAYER_PROTOCOL, playerId, room: room.code, maxPlayers: MAX_PLAYERS, snapshot: snapshot(room) })
     broadcast(room)
     return
@@ -123,6 +131,7 @@ function handleMessage(socket, raw) {
   if (message.type === 'pose' || message.type === 'input') {
     if (player.alive) applyPose(player, { x: number(message.x, player.x), y: number(message.y, player.y), z: number(message.z, player.z), yaw: number(message.yaw, player.yaw) })
     room.revision += 1
+    room.dirty = true
     return
   }
   if (message.type === 'vehicle-enter') {
@@ -130,6 +139,7 @@ function handleMessage(socket, raw) {
     player.inVehicle = true
     player.vehicleId = safeText(message.vehicleId, 40) || 'equipped-vehicle'
     room.revision += 1
+    room.dirty = true
     return
   }
   if (message.type === 'vehicle-input') {
@@ -140,12 +150,14 @@ function handleMessage(socket, raw) {
     player.yaw += steer * 1.8 * dt
     applyPose(player, { x: player.x - Math.sin(player.yaw) * throttle * VEHICLE_SPEED * dt, y: player.y, z: player.z - Math.cos(player.yaw) * throttle * VEHICLE_SPEED * dt, yaw: player.yaw })
     room.revision += 1
+    room.dirty = true
     return
   }
   if (message.type === 'vehicle-exit') {
     player.inVehicle = false
     player.vehicleId = null
     room.revision += 1
+    room.dirty = true
     return
   }
   if (message.type === 'fire') {
@@ -160,6 +172,7 @@ function handleMessage(socket, raw) {
     targetPlayer.health = Math.max(0, targetPlayer.health - 25)
     if (targetPlayer.health <= 0) { player.score += 1; kill(room, targetPlayer, player.name) }
     room.revision += 1
+    room.dirty = true
     return
   }
   send(socket, { type: 'error', error: 'unknown_message' })
@@ -189,10 +202,29 @@ export function createMultiplayerServer(httpServer, { path = '/ws' } = {}) {
     for (const room of rooms.values()) {
       if (!room.players.size) continue
       updateZone(room, now)
-      room.revision += 1
-      broadcast(room)
+      // Keep the 20 Hz simulation tick, but only serialize/send snapshots when
+      // state changed. Idle rooms no longer create O(players) traffic every tick.
+      if (now - room.lastZoneBroadcastAt >= 1000) {
+        room.lastZoneBroadcastAt = now
+        room.dirty = true
+      }
+      if (room.dirty) {
+        room.revision += 1
+        broadcast(room)
+      }
     }
   }, TICK_MS)
   timer.unref?.()
-  return { wss, rooms, protocol: MULTIPLAYER_PROTOCOL }
+  return {
+    wss,
+    rooms,
+    protocol: MULTIPLAYER_PROTOCOL,
+    stats: () => ({
+      activeRooms: [...rooms.values()].filter(room => room.players.size > 0).length,
+      connectedPlayers: [...rooms.values()].reduce((sum, room) => sum + room.players.size, 0),
+      maxPlayers: MAX_PLAYERS,
+      tickMs: TICK_MS,
+      broadcastMode: 'dirty-state-plus-1s-zone-heartbeat',
+    }),
+  }
 }

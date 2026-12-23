@@ -9,6 +9,7 @@ const root = resolve(join(fileURLToPath(new URL('.', import.meta.url)), '..', 'd
 const port = Number(process.env.PORT ?? 10000)
 const host = process.env.HOST ?? '0.0.0.0'
 const bodyLimit = 32 * 1024
+let multiplayer
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -113,7 +114,14 @@ async function handleApi(req, res, pathname) {
     return sendJson(res, 200, { ok: true, service: 'riftforge-render', adminConfigured: adminConfigured(), aiConfigured: Boolean(process.env.AI_API_KEY || process.env.OPENAI_API_KEY) })
   }
   if (pathname === '/api/multiplayer/status' && req.method === 'GET') {
-    return sendJson(res, 200, { ok: true, mode: 'websocket-rooms', transport: 'ws', rooms: 'in-memory', maxPlayers: 16, message: 'WebSocket 방 서버가 활성화되어 있습니다. 방과 위치 스냅샷은 서버 메모리에 유지됩니다.' })
+    return sendJson(res, 200, {
+      ok: true,
+      mode: 'websocket-rooms',
+      transport: 'ws',
+      rooms: 'in-memory',
+      ...(multiplayer?.stats?.() ?? { activeRooms: 0, connectedPlayers: 0, maxPlayers: 16, tickMs: 50 }),
+      message: 'WebSocket 방 서버가 활성화되어 있습니다. 방과 위치 스냅샷은 서버 메모리에 유지됩니다.',
+    })
   }
   if (pathname === '/api/admin/session' && req.method === 'GET') {
     const auth = requireAdmin(req)
@@ -175,5 +183,5 @@ const server = (await import('node:http')).createServer(async (req, res) => {
   }
 })
 
-createMultiplayerServer(server, { path: '/ws' })
+multiplayer = createMultiplayerServer(server, { path: '/ws' })
 server.listen(port, host, () => console.log(`RiftForge Render server listening on ${host}:${port}`))

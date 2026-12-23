@@ -15,6 +15,7 @@ export class Audio {
   private musicTimer = 0
   private musicOn = false
   private buffers = new Map<string, AudioBuffer>()
+  private themeSource?: AudioBufferSourceNode
 
   constructor() {
     this.ctx = new AudioContext()
@@ -83,10 +84,19 @@ export class Audio {
     }
   }
 
-  /** Generative ambient pad: slow chord changes on a pentatonic set, scheduled ahead of time. */
+  /** Start the generated cinematic theme; retain the synth pad as an offline-safe fallback. */
   startMusic(): void {
     if (this.musicOn) return
     this.musicOn = true
+    void this.load('/assets/audio/riftforge-command-ops-theme.mp3').then(buffer => {
+      if (!this.musicOn || this.themeSource) return
+      this.themeSource = this.playBuffer(buffer, 'music', true)
+    }).catch(() => this.startAmbientMusic())
+  }
+
+  /** Offline/dev fallback when the generated theme is unavailable. */
+  private startAmbientMusic(): void {
+    if (!this.musicOn || this.musicTimer) return
     const chords = [[220, 277.2, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6], [196, 261.6, 329.6]]
     let bar = 0
     const schedule = () => {
@@ -117,5 +127,9 @@ export class Audio {
   stopMusic(): void {
     this.musicOn = false
     clearTimeout(this.musicTimer)
+    this.musicTimer = 0
+    this.themeSource?.stop()
+    this.themeSource?.disconnect()
+    this.themeSource = undefined
   }
 }
