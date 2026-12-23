@@ -126,6 +126,14 @@ export class Game {
     return { x: position.x, y: position.y, z: position.z, yaw: this.cam.yaw }
   }
 
+  /** Apply the authoritative server spawn to the physics body and camera. */
+  setNetworkSpawn(spawn: { x: number; y: number; z: number; yaw?: number }): void {
+    const position = new THREE.Vector3(spawn.x, spawn.y, spawn.z)
+    this.player.teleport(position)
+    this.player.facing = spawn.yaw ?? 0
+    this.cam.reset(position, this.player.facing)
+  }
+
   applyNetworkSnapshot(snapshot: NetworkSnapshot): void {
     this.safeZone.position.set(snapshot.safeZone.cx, .08, snapshot.safeZone.cz)
     this.safeZone.scale.setScalar(snapshot.safeZone.radius)
@@ -257,11 +265,11 @@ export class Game {
     this.physics.sync(alpha)
     const target = this.player.root.position
     if (this.mode === 'attract') {
-      // Slow establishing orbit around the archipelago; the title menu sits on the left third.
+      // Slow establishing orbit over the port combat zone; never use the retired island layout.
       const t = this.time * 0.045 + 0.9
       const cam = this.cam.camera
-      cam.position.set(Math.sin(t) * 34, 15 + Math.sin(this.time * 0.2) * 1.5, -8 + Math.cos(t) * 34)
-      cam.lookAt(Math.sin(t + 1.9) * 6, 3, -8 + Math.cos(t + 1.9) * 6)
+      cam.position.set(Math.sin(t) * 72, 24 + Math.sin(this.time * 0.2) * 2, Math.cos(t) * 72)
+      cam.lookAt(0, 2, 0)
     } else {
       const look = this.mode === 'playing' ? this.input.takeLook() : { x: 0, y: 0 }
       if (this.mode === 'playing' && this.tutorial === 'look') {

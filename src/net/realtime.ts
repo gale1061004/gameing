@@ -1,7 +1,7 @@
 export type NetworkPlayer = { id: string; name: string; team: 'alpha' | 'bravo'; x: number; y: number; z: number; yaw: number; health: number; alive: boolean; inVehicle: boolean; vehicleId: string | null; score: number }
 export type NetworkSnapshot = { type: 'snapshot'; protocol: string; room: string; revision: number; players: NetworkPlayer[]; safeZone: { cx: number; cz: number; radius: number; startedAt: number }; alivePlayers: Array<{ id: string; name: string; team: 'alpha' | 'bravo'; health: number; inVehicle: boolean }>; deadPlayers: Array<{ id: string; name: string; team: 'alpha' | 'bravo' }>; killLog: Array<{ id: string; victim: string; victimId: string; by: string; at: number }> }
 
-type Hooks = { snapshot(value: NetworkSnapshot): void; status(value: string): void }
+type Hooks = { snapshot(value: NetworkSnapshot): void; status(value: string): void; spawn?(value: { x: number; y: number; z: number; yaw: number }): void }
 
 export class RealtimeClient {
   private socket?: WebSocket
@@ -24,7 +24,11 @@ export class RealtimeClient {
     this.socket.addEventListener('message', event => {
       try {
         const message = JSON.parse(String(event.data)) as NetworkSnapshot | { type: string; error?: string; playerId?: string }
-        if (message.type === 'welcome' && message.playerId) this.playerId = message.playerId
+        if (message.type === 'welcome' && message.playerId) {
+          this.playerId = message.playerId
+          const own = (message as { snapshot?: NetworkSnapshot }).snapshot?.players.find(player => player.id === message.playerId)
+          if (own) this.hooks.spawn?.({ x: own.x, y: own.y, z: own.z, yaw: own.yaw })
+        }
         if (message.type === 'snapshot') this.hooks.snapshot({ ...(message as NetworkSnapshot), players: (message as NetworkSnapshot).players.filter(player => player.id !== this.playerId) })
         if (message.type === 'error') this.hooks.status(`멀티플레이 오류: ${message.error ?? 'unknown'}`)
       } catch { this.hooks.status('멀티플레이 패킷을 해석할 수 없습니다.') }

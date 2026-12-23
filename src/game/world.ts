@@ -222,7 +222,8 @@ export class World {
       light.position.set(x, 7, z)
       this.scene.add(light)
     }
-    for (let i = 0; i < 32; i += 1) this.coreSpots.push(new THREE.Vector3((random() - .5) * 180, 1.1, (random() - .5) * 180))
+    // The port combat map has no collectible crystals. Keep the legacy array empty so the
+    // retired starter collectible renderer cannot place a floating diamond in the FPS view.
   }
 
   private addContainerYard(): void {

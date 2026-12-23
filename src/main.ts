@@ -120,6 +120,7 @@ async function boot(): Promise<void> {
   const g = game
   realtime = new RealtimeClient({
     snapshot: snapshot => { g.applyNetworkSnapshot(snapshot); ui.updateNetwork(snapshot) },
+    spawn: spawn => g.setNetworkSpawn(spawn),
     status: status => console.info(`[RiftForge multiplayer] ${status}`),
   })
   g.applyLoadout(operations.getLoadout())

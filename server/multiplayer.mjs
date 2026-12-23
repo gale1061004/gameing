@@ -11,6 +11,17 @@ const ZONE_DURATION_MS = 240_000
 const NORMAL_SPEED = 9
 const VEHICLE_SPEED = 28
 const FIRE_COOLDOWN_MS = 100
+// Open asphalt positions around the central port lanes, clear of container stacks and cranes.
+const PORT_SPAWNS = [
+  { x: -8, y: 1.2, z: 18, yaw: 0 }, { x: 8, y: 1.2, z: 18, yaw: 0 },
+  { x: -8, y: 1.2, z: 28, yaw: 0 }, { x: 8, y: 1.2, z: 28, yaw: 0 },
+  { x: -28, y: 1.2, z: 8, yaw: Math.PI / 2 }, { x: -28, y: 1.2, z: -8, yaw: Math.PI / 2 },
+  { x: 28, y: 1.2, z: 8, yaw: -Math.PI / 2 }, { x: 28, y: 1.2, z: -8, yaw: -Math.PI / 2 },
+  { x: -8, y: 1.2, z: -28, yaw: Math.PI }, { x: 8, y: 1.2, z: -28, yaw: Math.PI },
+  { x: -42, y: 1.2, z: 18, yaw: 0 }, { x: 42, y: 1.2, z: 18, yaw: Math.PI },
+  { x: -42, y: 1.2, z: -18, yaw: 0 }, { x: 42, y: 1.2, z: -18, yaw: Math.PI },
+  { x: -18, y: 1.2, z: 42, yaw: Math.PI }, { x: 18, y: 1.2, z: 42, yaw: Math.PI },
+]
 const rooms = new Map()
 
 function safeText(value, max = 24) { return typeof value === 'string' ? value.trim().slice(0, max) : '' }
@@ -49,6 +60,10 @@ function broadcast(room) {
   for (const player of room.players.values()) send(player.socket, value)
   room.dirty = false
 }
+function chooseSpawn(room) {
+  const occupied = [...room.players.values()]
+  return PORT_SPAWNS.find(candidate => occupied.every(player => Math.hypot(player.x - candidate.x, player.z - candidate.z) >= 5)) ?? PORT_SPAWNS[occupied.length % PORT_SPAWNS.length]
+}
 function remove(socket) {
   const room = socket.riftRoom
   if (!room) return
@@ -73,7 +88,8 @@ function applyPose(player, next) {
     player.x = Math.max(-120, Math.min(120, next.x))
     player.z = Math.max(-120, Math.min(120, next.z))
   }
-  player.y = Math.max(-5, Math.min(80, next.y))
+  // The port is a flat ground map: reject flying/underground poses from bad client frames.
+  player.y = 1.2
   player.yaw = Math.max(-Math.PI * 8, Math.min(Math.PI * 8, next.yaw))
   player.lastAt = Date.now()
 }
@@ -114,7 +130,7 @@ function handleMessage(socket, raw) {
     const room = rooms.get(code) ?? makeRoom(code)
     if (room.players.size >= MAX_PLAYERS) return send(socket, { type: 'error', error: 'room_full' })
     const playerId = randomUUID()
-    const spawn = { x: (room.players.size % 4) * 3 - 4.5, y: 1.2, z: Math.floor(room.players.size / 4) * 3 }
+    const spawn = chooseSpawn(room)
     const player = { id: playerId, name: safeText(message.name) || `OP-${playerId.slice(0, 4).toUpperCase()}`, team: room.players.size % 2 === 0 ? 'alpha' : 'bravo', x: spawn.x, y: spawn.y, z: spawn.z, yaw: 0, health: 100, alive: true, inVehicle: false, vehicleId: null, score: 0, lastAt: Date.now(), lastFireAt: 0, lastZoneAt: Date.now(), socket }
     room.players.set(playerId, player)
     socket.riftRoom = room
